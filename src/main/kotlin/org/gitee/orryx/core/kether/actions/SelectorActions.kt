@@ -6,6 +6,8 @@ import org.gitee.orryx.core.selector.presets.SelectorPresetsLoaderManager
 import org.gitee.orryx.module.wiki.Action
 import org.gitee.orryx.module.wiki.Type
 import org.gitee.orryx.utils.ORRYX_NAMESPACE
+import org.gitee.orryx.utils.completeInto
+import org.gitee.orryx.utils.thenComposeIfPresent
 import org.gitee.orryx.utils.readContainer
 import org.gitee.orryx.utils.runSubScript
 import org.gitee.orryx.utils.scriptParser
@@ -41,16 +43,14 @@ object SelectorActions {
     private fun preset(reader: QuestReader): ScriptAction<Any?> {
         val key = reader.nextParsedAction()
         return actionFuture { future ->
-            run(key).str { key ->
-                SelectorPresetsLoaderManager.getSelectorPreset(key)?.action?.let { action ->
-                    script().runSubScript(
-                        action,
-                        true
-                    )
-                }?.thenAccept {
-                    it.readContainer(script())
-                } ?: future.complete(null)
-            }
+            val context = script()
+            run(key).thenComposeIfPresent { name ->
+                SelectorPresetsLoaderManager.getSelectorPreset(name.toString())?.let { preset ->
+                    context.runSubScript(preset.script, true)
+                }
+            }.thenComposeIfPresent { value ->
+                value.readContainer(context)
+            }.completeInto(future)
         }
     }
 
@@ -59,21 +59,31 @@ object SelectorActions {
         reader.expects("they")
         val they = reader.nextParsedAction()
         return actionFuture { future ->
-            run(timeout).long { timeout ->
-                run(they).str { they ->
-                    var time = 0L
-                    val parser = StringParser(they)
+            run(timeout).long { it }.thenCompose { ticks ->
+                run(they).str { it }.thenApply { expression ->
+                    val parser = StringParser(expression)
+                    var elapsed = 0L
                     val task = submit(period = 5) {
-                        if (time * 5 >= timeout) {
+                        if (future.isDone || elapsed >= ticks) {
                             future.complete(null)
                             cancel()
                             return@submit
                         }
-                        parser.showAFrame(script())
-                        time++
+                        try {
+                            parser.showAFrame(script())
+                            elapsed += 5
+                        } catch (failure: Throwable) {
+                            future.completeExceptionally(failure)
+                            cancel()
+                        }
                     }
-                    addOrryxCloseable(future) { task.cancel() }
+                    addOrryxCloseable(future) {
+                        task.cancel()
+                        future.cancel(false)
+                    }
                 }
+            }.whenComplete { _, failure ->
+                if (failure != null) future.completeExceptionally(failure)
             }
         }
     }

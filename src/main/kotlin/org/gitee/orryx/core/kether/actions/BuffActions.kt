@@ -21,7 +21,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 object BuffActions {
 
-    private val buffMap = ConcurrentHashMap<String, Buff>()
+    @Volatile
+    private var buffMap: Map<String, Buff> = emptyMap()
     private val playerBuffMap = ConcurrentHashMap<UUID, MutableMap<String, PlayerBuff>>()
 
     class Buff(val key: String, description: List<String>) {
@@ -55,11 +56,8 @@ object BuffActions {
     @Awake(LifeCycle.ENABLE)
     private fun load() {
         config.reload()
-        buffMap.clear()
-        config.getKeys(false).forEach {
-            config.getStringList("$it.Description").let { description ->
-                buffMap[it] = Buff(it, description)
-            }
+        buffMap = config.getKeys(false).associateWith { key ->
+            Buff(key, config.getStringList("$key.Description"))
         }
         consoleMessage("&e┣&7Buffs loaded &e${buffMap.size} &a√")
     }
@@ -197,4 +195,3 @@ object BuffActions {
         }
     }
 }
-

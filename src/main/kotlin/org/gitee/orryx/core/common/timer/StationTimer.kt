@@ -1,5 +1,6 @@
 package org.gitee.orryx.core.common.timer
 
+import org.bukkit.command.ConsoleCommandSender
 import org.bukkit.entity.Player
 import org.bukkit.event.player.PlayerQuitEvent
 import org.gitee.orryx.core.kether.parameter.IParameter
@@ -12,6 +13,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 object StationTimer: ITimer {
 
+    // 全局 Flag、怪物生成等中转站使用控制台发送者，不能占用任何玩家的冷却。
+    private val consoleCooldowns = ConcurrentHashMap<String, CooldownEntry>()
     private val playerCooldowns = ConcurrentHashMap<UUID, MutableMap<String, CooldownEntry>>()
 
     override fun reset(sender: ProxyCommandSender, parameter: IParameter): Long {
@@ -54,7 +57,9 @@ object StationTimer: ITimer {
     }
 
     override fun getCooldownMap(sender: ProxyCommandSender): MutableMap<String, CooldownEntry> {
-        val playerId = sender.castSafely<Player>()?.uniqueId ?: throw IllegalArgumentException("Sender must be a Player")
+        val source = sender.origin
+        if (source is ConsoleCommandSender) return consoleCooldowns
+        val playerId = (source as? Player)?.uniqueId ?: throw IllegalArgumentException("Sender must be a Player")
         return playerCooldowns.getOrPut(playerId) { ConcurrentHashMap() }
     }
 

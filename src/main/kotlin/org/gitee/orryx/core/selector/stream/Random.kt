@@ -20,7 +20,7 @@ object Random: ISelectorStream {
             .description("从容器中随机抽取N个目标")
 
     override fun processStream(container: IContainer, context: ScriptContext, parameter: StringParser.Entry) {
-        val amount = parameter.read<Int>(0, 1)
+        val amount = parameter.read<Int>(0, 1).coerceAtLeast(0)
 
         if (container.targets.size <= amount) return
 

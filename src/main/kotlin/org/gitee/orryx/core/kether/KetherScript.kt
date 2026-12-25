@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.gitee.orryx.api.OrryxAPI.Companion.pluginScope
 import org.gitee.orryx.core.kether.parameter.SkillParameter
+import org.gitee.orryx.core.skill.ICastSkill
 import org.gitee.orryx.core.skill.SkillLoaderManager
 import org.gitee.orryx.utils.debug
 import taboolib.common.platform.function.adaptPlayer
@@ -41,7 +42,7 @@ class KetherScript(val skill: String, override val script: Script): IKetherScrip
     override fun runExtendActions(skillParameter: SkillParameter, extend: String, map: Map<String, Any?>?): CompletableFuture<Any?> {
         val scriptKey = "$skill@$extend"
         val extendScript = SkillLoaderManager.getSkillLoader(skill)?.let { loader ->
-            (loader as? org.gitee.orryx.core.skill.ICastSkill)?.extendScripts?.get(extend)
+            (loader as? ICastSkill)?.extendScripts?.get(extend)
         } ?: return CompletableFuture<Any?>().also {
             it.completeExceptionally(IllegalStateException("请修复技能配置中的错误$skill extend $extend"))
         }
@@ -58,15 +59,20 @@ class KetherScript(val skill: String, override val script: Script): IKetherScrip
         val result = CompletableFuture<Any?>()
         val job = pluginScope.launch {
             try {
+                if (started != null) {
+                    check(skillParameter.player.isOnline && (skillParameter.getSkill() as? ICastSkill)?.script === targetScript) {
+                        "技能 $skill 启动前玩家离线或配置已重载"
+                    }
+                }
                 debug { "run skill: $scriptKey action map: $map" }
                 val playerRunningSpace = ScriptManager.runningSkillScriptsMap.getOrPut(skillParameter.player.uniqueId) {
                     PlayerRunningSpace(skillParameter.player)
                 }
                 var context: ScriptContext? = null
                 val execution = ScriptManager.runScript(adaptPlayer(skillParameter.player), skillParameter, targetScript) {
-                    playerRunningSpace.invoke(this, scriptKey)
-                    map?.let { extend(it) }
                     context = this
+                    map?.let { extend(it) }
+                    playerRunningSpace.invoke(this, scriptKey)
                 }
                 execution.whenComplete { value, throwable ->
                     context?.let { playerRunningSpace.release(it, scriptKey) }

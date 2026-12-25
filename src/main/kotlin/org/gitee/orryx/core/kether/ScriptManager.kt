@@ -6,6 +6,7 @@ import org.gitee.orryx.api.OrryxAPI.Companion.ketherScriptLoader
 import org.gitee.orryx.core.kether.parameter.IParameter
 import org.gitee.orryx.core.reload.Reload
 import org.gitee.orryx.core.common.NanoId
+import org.gitee.orryx.module.wiki.ScriptMetadata
 import org.gitee.orryx.utils.PARAMETER
 import org.gitee.orryx.utils.getBytes
 import org.gitee.orryx.utils.orryxEnvironmentNamespaces
@@ -16,7 +17,6 @@ import taboolib.common.platform.ProxyCommandSender
 import taboolib.common.platform.event.EventPriority
 import taboolib.common.platform.event.SubscribeEvent
 import taboolib.common.platform.function.warning
-import taboolib.common.util.unsafeLazy
 import taboolib.module.kether.*
 import taboolib.module.kether.KetherFunction.reader
 import java.util.*
@@ -31,10 +31,11 @@ object ScriptManager {
     val runningSkillScriptsMap by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { ConcurrentHashMap<UUID, PlayerRunningSpace>() }
     val runningStationScriptsMap by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { ConcurrentHashMap<UUID, PlayerRunningSpace>() }
 
-    val wikiActions by unsafeLazy { mutableListOf<org.gitee.orryx.module.wiki.Action>() }
-    val wikiSelectors by unsafeLazy { mutableListOf<org.gitee.orryx.module.wiki.Selector>() }
-    val wikiTriggers by unsafeLazy { mutableListOf<org.gitee.orryx.module.wiki.Trigger>() }
-    val wikiProperties by unsafeLazy { mutableListOf<org.gitee.orryx.module.wiki.Property>() }
+    // 保留原有 Kotlin/Java 访问入口，旧扩展仍写入同一份注册表。
+    val wikiActions get() = ScriptMetadata.actions
+    val wikiSelectors get() = ScriptMetadata.selectors
+    val wikiTriggers get() = ScriptMetadata.triggers
+    val wikiProperties get() = ScriptMetadata.properties
 
     private val scriptCache by lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         Caffeine.newBuilder()

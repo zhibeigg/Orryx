@@ -11,7 +11,6 @@ import org.gitee.orryx.utils.combinationParser
 import org.gitee.orryx.utils.consoleMessage
 import taboolib.common.LifeCycle
 import taboolib.common.platform.Awake
-import taboolib.common.util.unsafeLazy
 import taboolib.module.chat.colored
 import taboolib.module.configuration.Config
 import taboolib.module.configuration.ConfigFile
@@ -25,12 +24,13 @@ object AiActions {
 
     class Npc(val key: String, val name: String, val system: String, val model: String, val maxTokens: Int, val temperature: Double)
 
-    private val npcMap by unsafeLazy { mutableMapOf<String, Npc>() }
+    @Volatile
+    private var npcMap: Map<String, Npc> = emptyMap()
 
     @Awake(LifeCycle.ENABLE)
     @Reload(1)
     private fun reload() {
-        npcMap.clear()
+        val loaded = mutableMapOf<String, Npc>()
         config.reload()
         config.getKeys(false).forEach { key ->
             val name = config.getString("$key.name")?.colored()
@@ -43,8 +43,9 @@ object AiActions {
             val maxTokens = config.getInt("$key.maxTokens", 64).coerceAtLeast(1)
             val configuredTemperature = config.getDouble("$key.temperature", 1.0)
             val temperature = configuredTemperature.takeIf(Double::isFinite)?.coerceIn(0.0, 2.0) ?: 1.0
-            npcMap[key] = Npc(key, name, system, model, maxTokens, temperature)
+            loaded[key] = Npc(key, name, system, model, maxTokens, temperature)
         }
+        npcMap = loaded
         consoleMessage("&e┣&7Npc loaded &e${npcMap.size} &a√")
     }
 

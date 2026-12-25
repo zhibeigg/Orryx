@@ -11,8 +11,7 @@ import org.gitee.orryx.core.common.keyregister.PlayerKeySetting
 import org.gitee.orryx.core.container.Container
 import org.gitee.orryx.core.container.IContainer
 import org.gitee.orryx.core.kether.ScriptManager
-import org.gitee.orryx.core.kether.ScriptManager.wikiActions
-import org.gitee.orryx.core.kether.ScriptManager.wikiProperties
+import org.gitee.orryx.module.wiki.ScriptMetadata
 import org.gitee.orryx.core.kether.actions.effect.EffectBuilder
 import org.gitee.orryx.core.kether.actions.effect.EffectSpawner
 import org.gitee.orryx.core.kether.actions.math.hitbox.collider.local.None
@@ -47,11 +46,11 @@ val EMPTY_FUNCTION = {}
 val EMPTY_RUNNABLE = Runnable {}
 
 internal fun ScriptFrame.bukkitPlayer(): Player {
-    return script().sender?.castSafely<Player>() ?: error("Orryx脚本中Sender不是玩家")
+    return (script().sender?.origin as? Player) ?: error("Orryx脚本中Sender不是玩家")
 }
 
 internal fun ScriptContext.bukkitPlayer(): Player {
-    return sender?.castSafely<Player>() ?: error("Orryx脚本中Sender不是玩家")
+    return (sender?.origin as? Player) ?: error("Orryx脚本中Sender不是玩家")
 }
 
 internal fun ScriptFrame.self(): IContainer {
@@ -216,10 +215,16 @@ internal fun container(): Parser<IContainer?> {
     return Parser.frame { r ->
         val action = r.nextParsedAction()
         Action {
-            it.run(action).thenCompose { container ->
+            it.run(action).thenComposeIfPresent { container ->
                 container.readContainer(it.script())
             }
         }
+    }
+}
+
+internal fun ScriptContext.runSubScript(action: Script, extend: Boolean): CompletableFuture<Any?> {
+    return ScriptManager.runScript(sender!!, getParameter(), action) {
+        if (extend) extend(this@runSubScript.rootFrame().deepVars())
     }
 }
 
@@ -278,7 +283,7 @@ fun ScriptFrame.skillCaster(func: Player.(parm: IParameter?) -> CompletableFutur
         }
 
         is StationParameter<*> -> {
-            parm.sender.castSafely<Player>()?.func(parm) ?: error("Station发送者无Orryx信息")
+            (parm.sender.origin as? Player)?.func(parm) ?: error("Station发送者无Orryx信息")
         }
 
         else -> {
@@ -295,12 +300,12 @@ inline fun <T> ensureSync(crossinline func: () -> T): CompletableFuture<T> {
 }
 
 fun <T> scriptParser(vararg actions: org.gitee.orryx.module.wiki.Action, resolve: (QuestReader) -> QuestAction<T>): ScriptActionParser<T> {
-    wikiActions += actions
+    ScriptMetadata.actions += actions
     return ScriptActionParser(resolve)
 }
 
 fun <T> combinationParser(action: org.gitee.orryx.module.wiki.Action, builder: ParserHolder.(Instance) -> App<Mu, Action<T>>): ScriptActionParser<T> {
-    wikiActions += action
+    ScriptMetadata.actions += action
     return combinationParser(builder)
 }
 
@@ -323,7 +328,7 @@ fun <T : Any> registerProperty(
     clazz: Class<T>,
     shared: Boolean = false
 ) {
-    wikiProperties += wikiProperty
+    ScriptMetadata.properties += wikiProperty
     KetherLoader.registerProperty(property, clazz, shared)
 }
 

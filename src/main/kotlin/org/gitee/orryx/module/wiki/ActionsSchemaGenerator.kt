@@ -8,7 +8,6 @@ import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import org.gitee.orryx.core.kether.ScriptManager
 import taboolib.common.platform.function.pluginId
 import taboolib.common.platform.function.pluginVersion
 import java.io.File
@@ -114,7 +113,7 @@ object ActionsSchemaGenerator {
     }
 
     private fun generateActions(): JsonArray {
-        val source = ScriptManager.wikiActions.toList()
+        val source = ScriptMetadata.actions.toList()
         KetherDocsContract.requireActionDescriptions(source)
         val ids = KetherDocsContract.actionIds(source)
         val actions = source.sortedBy(ids::get)
@@ -211,7 +210,7 @@ object ActionsSchemaGenerator {
     }
 
     private fun generateSelectors(): JsonArray {
-        val source = ScriptManager.wikiSelectors.toList()
+        val source = ScriptMetadata.selectors.toList()
         val ids = KetherDocsContract.selectorIds(source)
         return JsonArray(source.sortedBy(ids::get).map { selector ->
             buildJsonObject {
@@ -234,7 +233,7 @@ object ActionsSchemaGenerator {
     }
 
     private fun generateTriggers(): JsonArray {
-        val source = ScriptManager.wikiTriggers.toList()
+        val source = ScriptMetadata.triggers.toList()
         val ids = KetherDocsContract.triggerIds(source)
         return JsonArray(source.sortedBy(ids::get).map { trigger ->
             buildJsonObject {
@@ -265,7 +264,7 @@ object ActionsSchemaGenerator {
     }
 
     private fun generateProperties(): JsonArray = JsonArray(
-        ScriptManager.wikiProperties
+        ScriptMetadata.properties
             .sortedBy(KetherDocsContract::propertyId)
             .map { property ->
                 buildJsonObject {

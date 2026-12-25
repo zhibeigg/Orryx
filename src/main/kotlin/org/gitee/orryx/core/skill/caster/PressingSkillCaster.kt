@@ -7,13 +7,11 @@ import org.gitee.orryx.api.events.player.press.OrryxPlayerPressTickEvent
 import org.gitee.orryx.core.kether.parameter.SkillParameter
 import org.gitee.orryx.core.skill.CastResult
 import org.gitee.orryx.core.skill.ISkill
+import org.gitee.orryx.core.skill.startCast
 import org.gitee.orryx.core.skill.PressSkillManager
 import org.gitee.orryx.core.skill.skills.PressingSkill
 import org.gitee.orryx.core.station.pipe.PipeBuilder
-import org.gitee.orryx.utils.consumeForStartup
-import org.gitee.orryx.utils.finishConsumption
 import org.gitee.orryx.utils.runCustomAction
-import org.gitee.orryx.utils.startSkillAction
 import org.gitee.orryx.utils.thenApplyMain
 import org.gitee.orryx.utils.thenComposeMain
 import taboolib.common5.clong
@@ -65,21 +63,8 @@ object PressingSkillCaster : ISkillCaster {
                         it
                     }
             }.onComplete {
-                val startup = if (consume) {
-                    skill.consumeForStartup(player, parameter).thenComposeMain { consumption ->
-                        if (consumption.result == CastResult.SUCCESS) {
-                            val pressTick = (System.currentTimeMillis() - startedAt) / 50L
-                            parameter.finishConsumption(consumption) {
-                                parameter.startSkillAction(mapOf("pressTick" to pressTick))
-                            }
-                        } else {
-                            CompletableFuture.completedFuture(consumption.result)
-                        }
-                    }
-                } else {
-                    val pressTick = (System.currentTimeMillis() - startedAt) / 50L
-                    parameter.startSkillAction(mapOf("pressTick" to pressTick)).thenApply { CastResult.SUCCESS }
-                }
+                val pressTick = (System.currentTimeMillis() - startedAt) / 50L
+                val startup = skill.startCast(player, parameter, consume, mapOf("pressTick" to pressTick))
                 startup.whenComplete { castResult, throwable ->
                     try {
                         org.gitee.orryx.utils.runOnMainThread {

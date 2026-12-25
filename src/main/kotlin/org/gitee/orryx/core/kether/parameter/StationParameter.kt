@@ -13,7 +13,7 @@ import taboolib.module.kether.orNull
 
 class StationParameter<E>(val stationLoader: String, val sender: ProxyCommandSender, val event: E): IParameter {
 
-    override var origin: ITargetLocation<*>? = sender.castSafely<Player>()?.toTarget()
+    override var origin: ITargetLocation<*>? = (sender.origin as? Player)?.toTarget()
 
     private val lazies by lazy(LazyThreadSafetyMode.SYNCHRONIZED) { hashMapOf<String, Any?>() }
 

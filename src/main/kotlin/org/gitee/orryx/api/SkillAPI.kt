@@ -12,6 +12,7 @@ import org.gitee.orryx.core.skill.SkillLoaderManager
 import org.gitee.orryx.utils.castSkill
 import org.gitee.orryx.utils.getSkill
 import org.gitee.orryx.utils.skill
+import org.gitee.orryx.utils.thenComposeIfPresent
 import org.gitee.orryx.utils.tryCast
 import taboolib.common.LifeCycle
 import taboolib.common.platform.Awake
@@ -46,8 +47,8 @@ class SkillAPI: ISkillAPI {
     }
 
     override fun tryCastSkill(player: Player, skill: String): CompletableFuture<CastResult?> {
-        return player.getSkill(skill).thenCompose {
-            it?.tryCast(SkillTrigger.Api("SkillAPI"))
+        return player.getSkill(skill).thenComposeIfPresent {
+            it.tryCast(SkillTrigger.Api("SkillAPI"))
         }
     }
 

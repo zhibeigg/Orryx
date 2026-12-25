@@ -9,7 +9,6 @@ import org.gitee.orryx.module.wiki.SelectorType
 import org.gitee.orryx.module.wiki.Type
 import org.gitee.orryx.utils.getParameter
 import org.gitee.orryx.utils.read
-import org.gitee.orryx.utils.toTarget
 import taboolib.common.platform.function.adaptLocation
 import taboolib.common.util.Location
 import taboolib.module.effect.createCircle
@@ -27,11 +26,11 @@ object Frustum: ISelectorGeometry {
             .addExample("@frustum 1 5 10 0 1 false")
             .addParm(Type.DOUBLE, "上半径", "1.0")
             .addParm(Type.DOUBLE, "下半径", "10.0")
-            .addParm(Type.DOUBLE, "仰角", "10.0")
+            .addParm(Type.DOUBLE, "长度", "10.0")
             .addParm(Type.DOUBLE, "偏航角", "0")
             .addParm(Type.DOUBLE, "y轴偏移", "0.0")
             .addParm(Type.BOOLEAN, "跟随pitch", "false")
-            .description("前方扇形范围的实体")
+            .description("选取圆台范围内的实体")
 
     override fun getTargets(context: ScriptContext, parameter: StringParser.Entry): List<ITarget<*>> {
         val origin = context.getParameter().origin ?: return emptyList()
@@ -51,34 +50,8 @@ object Frustum: ISelectorGeometry {
         // 锥体轴线方向（单位向量）
         val axis = eyeLoc.direction.clone().normalize()
 
-        val searchRadius = maxOf(topRadius, bottomRadius, length)
-        val entities = origin.world.getNearbyEntities(origin.eyeLocation, searchRadius, searchRadius, searchRadius)
-
-        return entities.mapNotNull { entity ->
-            val entityCenter = entity.location.clone().add(0.0, entity.height / 2, 0.0)
-            val toEntity = entityCenter.toVector().subtract(eyeLoc.toVector())
-
-            // 实体在轴线上的投影距离
-            val projDist = toEntity.dot(axis)
-            if (projDist < 0 || projDist > length) return@mapNotNull null
-
-            // 实体到轴线的垂直距离
-            val projPoint = axis.clone().multiply(projDist)
-            val perpDist = toEntity.clone().subtract(projPoint).length()
-
-            // 该距离处的截锥半径（线性插值）
-            val t = projDist / length
-            val radiusAtDist = topRadius + (bottomRadius - topRadius) * t
-
-            // 考虑实体宽度
-            val entityOffset = entity.width / 2
-
-            if (perpDist <= radiusAtDist + entityOffset) {
-                entity.toTarget()
-            } else {
-                null
-            }
-        }
+        if (length <= 0.0) return emptyList()
+        return GeometryBroadPhase.axialTargets(origin.world, eyeLoc, axis, length, topRadius, bottomRadius)
     }
 
     override fun aFrameShowLocations(context: ScriptContext, parameter: StringParser.Entry): List<Location> {

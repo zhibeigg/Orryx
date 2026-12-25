@@ -9,7 +9,6 @@ import org.gitee.orryx.module.wiki.SelectorType
 import org.gitee.orryx.module.wiki.Type
 import org.gitee.orryx.utils.getParameter
 import org.gitee.orryx.utils.read
-import org.gitee.orryx.utils.toTarget
 import taboolib.common.platform.function.adaptLocation
 import taboolib.common.util.Location
 import taboolib.module.effect.createCircle
@@ -49,34 +48,8 @@ object Cone: ISelectorGeometry {
         // 圆锥轴线方向
         val axis = eyeLoc.direction.clone().normalize()
 
-        val searchRadius = maxOf(bottomRadius, length)
-        val entities = origin.world.getNearbyEntities(origin.eyeLocation, searchRadius, searchRadius, searchRadius)
-
-        return entities.mapNotNull { entity ->
-            val entityCenter = entity.location.clone().add(0.0, entity.height / 2, 0.0)
-            val toEntity = entityCenter.toVector().subtract(eyeLoc.toVector())
-
-            // 实体在轴线上的投影距离
-            val projDist = toEntity.dot(axis)
-            if (projDist < 0 || projDist > length) return@mapNotNull null
-
-            // 实体到轴线的垂直距离
-            val projPoint = axis.clone().multiply(projDist)
-            val perpDist = toEntity.clone().subtract(projPoint).length()
-
-            // 该距离处的圆锥半径（线性插值，顶点半径为0）
-            val t = projDist / length
-            val radiusAtDist = bottomRadius * t
-
-            // 考虑实体宽度
-            val entityOffset = entity.width / 2
-
-            if (perpDist <= radiusAtDist + entityOffset) {
-                entity.toTarget()
-            } else {
-                null
-            }
-        }
+        if (length <= 0.0) return emptyList()
+        return GeometryBroadPhase.axialTargets(origin.world, eyeLoc, axis, length, 0.0, bottomRadius)
     }
 
     override fun aFrameShowLocations(context: ScriptContext, parameter: StringParser.Entry): List<Location> {

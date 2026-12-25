@@ -1,5 +1,7 @@
 package org.gitee.orryx.core.selector.stream
 
+import org.bukkit.entity.LivingEntity
+import org.gitee.orryx.core.targets.ITarget
 import org.gitee.orryx.core.container.IContainer
 import org.gitee.orryx.core.parser.StringParser
 import org.gitee.orryx.core.selector.ISelectorStream
@@ -29,32 +31,30 @@ object Sort: ISelectorStream {
 
         val originLoc = origin.location
 
-        val sorted = when (mode) {
-            "near" -> container.targets.sortedBy {
-                when (it) {
-                    is ITargetLocation<*> -> it.location.distanceSquared(originLoc)
-                    else -> Double.MAX_VALUE
-                }
-            }
-            "far" -> container.targets.sortedByDescending {
-                when (it) {
-                    is ITargetLocation<*> -> it.location.distanceSquared(originLoc)
-                    else -> 0.0
-                }
-            }
-            "random" -> container.targets.shuffled()
-            "health" -> container.targets.sortedBy {
-                if (it is ITargetEntity<*>) {
-                    val source = it.getSource()
-                    if (source is org.bukkit.entity.LivingEntity) {
-                        source.health
-                    } else Double.MAX_VALUE
-                } else Double.MAX_VALUE
-            }
-            else -> return
+        if (mode == "random") {
+            val shuffled = container.targets.shuffled()
+            container.targets.clear()
+            container.targets.addAll(shuffled)
+            return
         }
+        if (mode != "near" && mode != "far" && mode != "health") return
 
+        // 每个目标只读取一次 Bukkit 坐标或生命值，排序过程中不再调用实体 API。
+        val ranked = container.targets.mapTo(ArrayList(container.targets.size)) { target ->
+            val rank = if (mode == "health") {
+                ((target as? ITargetEntity<*>)?.getSource() as? LivingEntity)?.health ?: Double.MAX_VALUE
+            } else {
+                val point = (target as? ITargetLocation<*>)?.location
+                if (point != null && point.world == originLoc.world) {
+                    point.distanceSquared(originLoc)
+                } else if (mode == "far") 0.0 else Double.MAX_VALUE
+            }
+            RankedTarget(target, rank)
+        }
+        if (mode == "far") ranked.sortByDescending { it.rank } else ranked.sortBy { it.rank }
         container.targets.clear()
-        container.targets.addAll(sorted)
+        ranked.forEach { container.add(it.target) }
     }
+
+    private class RankedTarget(val target: ITarget<*>, val rank: Double)
 }

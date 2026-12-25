@@ -5,12 +5,11 @@ import org.gitee.orryx.core.kether.parameter.SkillParameter
 import org.gitee.orryx.core.message.PluginMessageHandler
 import org.gitee.orryx.core.skill.CastResult
 import org.gitee.orryx.core.skill.ISkill
+import org.gitee.orryx.core.skill.startCast
 import org.gitee.orryx.core.skill.skills.PressingAimSkill
 import org.gitee.orryx.utils.DEFAULT_PICTURE
-import org.gitee.orryx.utils.consumeForStartup
-import org.gitee.orryx.utils.finishConsumption
+import org.gitee.orryx.utils.completeInto
 import org.gitee.orryx.utils.runCustomAction
-import org.gitee.orryx.utils.startSkillAction
 import org.gitee.orryx.utils.thenComposeMain
 import org.gitee.orryx.utils.toTarget
 import taboolib.common5.cdouble
@@ -67,10 +66,10 @@ object PressingAimSkillCaster : ISkillCaster {
             aimRadius,
             maxTick,
         ) { aimInfo ->
-            aimInfo.onSuccess { info ->
+            aimInfo.mapCatching { info ->
                 if (info.skillId != skill.key) {
                     result.complete(CastResult.CANCELED)
-                    return@onSuccess
+                    return@mapCatching
                 }
                 parameter.origin = info.location.toTarget()
                 val pressTick = ((info.timestamp - startedAt).coerceAtLeast(0L) / 50L).coerceAtMost(maxTick)
@@ -80,20 +79,7 @@ object PressingAimSkillCaster : ISkillCaster {
                     "aimMax" to aimMax,
                     "pressTick" to pressTick,
                 )
-                val startup = if (consume) {
-                    skill.consumeForStartup(player, parameter).thenComposeMain { consumption ->
-                        if (consumption.result == CastResult.SUCCESS) {
-                            parameter.finishConsumption(consumption) { parameter.startSkillAction(variables) }
-                        } else {
-                            CompletableFuture.completedFuture(consumption.result)
-                        }
-                    }
-                } else {
-                    parameter.startSkillAction(variables).thenApply { CastResult.SUCCESS }
-                }
-                startup.whenComplete { castResult, throwable ->
-                    if (throwable == null) result.complete(castResult) else result.completeExceptionally(throwable)
-                }
+                skill.startCast(player, parameter, consume, variables).completeInto(result)
             }.onFailure { result.completeExceptionally(it) }
         }
         return result

@@ -1,6 +1,6 @@
 package org.gitee.orryx.core.kether.actions
 
-import org.gitee.orryx.command.OrryxTestCommand
+import org.gitee.orryx.core.skill.UnlimitedMode
 import org.gitee.orryx.module.wiki.Action
 import org.gitee.orryx.module.wiki.Type
 import org.gitee.orryx.utils.ORRYX_NAMESPACE
@@ -498,7 +498,7 @@ object UtilActions {
             .result("是否处于无限模式", Type.BOOLEAN)
     ) {
         actionNow {
-            OrryxTestCommand.isUnlimited(bukkitPlayer())
+            UnlimitedMode.isEnabled(bukkitPlayer().uniqueId)
         }
     }
 }

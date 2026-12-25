@@ -43,7 +43,8 @@ def _source_digest(files: list[Path], root: Path) -> str:
         relative = path.relative_to(root).as_posix()
         digest.update(relative.encode("utf-8"))
         digest.update(b"\0")
-        digest.update(path.read_bytes())
+        # 与下方解析源码使用同样的换行规范，确保不同 Git 检出方式生成同一份摘要。
+        digest.update(path.read_text(encoding="utf-8").encode("utf-8"))
         digest.update(b"\0")
     return digest.hexdigest()
 

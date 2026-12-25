@@ -125,8 +125,7 @@ open class AbstractAdyeshachEntity(private val instance: EntityInstance) : IEnti
 
     override fun hashCode(): Int = instance.hashCode()
 
-    override fun equals(other: Any?): Boolean = when (other) {
-        this -> true
+    override fun equals(other: Any?): Boolean = this === other || when (other) {
         is EntityInstance -> instance == other
         is AbstractAdyeshachEntity -> instance == other.instance
         else -> false

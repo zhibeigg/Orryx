@@ -22,29 +22,16 @@ object Type: ISelectorStream {
             .addParm(Type.STRING, "指定实体类型，location表示坐标类型目标，用英文逗号分割", "player")
             .description("实体/目标类型过滤")
 
-    private fun locationCheck(types: List<String>): Boolean {
-        return "LOCATION" in types || "LOC" in types
-    }
-
     override fun processStream(container: IContainer, context: ScriptContext, parameter: StringParser.Entry) {
         val types = parameter.read<String>(0, "player").uppercase().split(",")
-
-        if (parameter.reverse) {
-            container.removeIf {
-                when (it) {
-                    is ITargetEntity<*> -> it.entity.type in types
-                    is ITargetLocation<*> -> locationCheck(types)
-                    else -> false
-                }
+        val location = "LOCATION" in types || "LOC" in types
+        container.removeIf { target ->
+            val matches = when (target) {
+                is ITargetEntity<*> -> target.entity.type in types
+                is ITargetLocation<*> -> location
+                else -> false
             }
-        } else {
-            container.removeIf {
-                when (it) {
-                    is ITargetEntity<*> -> it.entity.type !in types
-                    is ITargetLocation<*> -> !locationCheck(types)
-                    else -> true
-                }
-            }
+            matches == parameter.reverse
         }
     }
 }

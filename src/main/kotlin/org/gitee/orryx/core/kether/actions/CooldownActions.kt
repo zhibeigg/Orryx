@@ -161,7 +161,7 @@ object CooldownActions {
                 actionFuture { future ->
                     val stage = when (val parm = script().getParameter()) {
                         is SkillParameter -> {
-                            val player = script().sender!!.castSafely<Player>()
+                            val player = script().sender?.origin as? Player
                             val skillKey = parm.skill
                             if (player == null || skillKey == null) {
                                 failedFuture<Long>(IllegalArgumentException("技能冷却重置需要有效玩家与技能"))

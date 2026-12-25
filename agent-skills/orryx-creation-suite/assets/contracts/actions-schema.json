@@ -180,7 +180,7 @@
       "shared": true,
       "source": {
         "function": "aiChat",
-        "line": 51,
+        "line": 52,
         "path": "src/main/kotlin/org/gitee/orryx/core/kether/actions/AiActions.kt"
       }
     },
@@ -447,7 +447,7 @@
       "shared": true,
       "source": {
         "function": "buff",
-        "line": 117,
+        "line": 115,
         "path": "src/main/kotlin/org/gitee/orryx/core/kether/actions/BuffActions.kt"
       }
     },
@@ -3023,7 +3023,6 @@
       "selectorUsage": {
         "detected": true,
         "evidence": [
-          "StringParser(they)",
           "selector",
           "showAFrame("
         ]
@@ -3031,7 +3030,7 @@
       "shared": true,
       "source": {
         "function": "actionSelector",
-        "line": 18,
+        "line": 20,
         "path": "src/main/kotlin/org/gitee/orryx/core/kether/actions/SelectorActions.kt"
       }
     },
@@ -3848,7 +3847,7 @@
   ],
   "schemaVersion": "1.0",
   "sourceRoot": "src/main/kotlin/org/gitee/orryx/core/kether",
-  "sourceSha256": "551653280ca8c16625932fb744952363ce2b71af13bb6e047ab8f9c36ae44b1a",
+  "sourceSha256": "d62850d655631a232a743220397b0a504d0e3c3f92a4a351eac716ada2486d51",
   "summary": {
     "actionCount": 123,
     "aliasCount": 8,

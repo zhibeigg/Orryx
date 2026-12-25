@@ -93,6 +93,16 @@ fun <T> composeOnMainThread(block: () -> CompletionStage<T>): CompletableFuture<
     return mainThreadFuture(block).thenCompose { it }
 }
 
+/** 空结果跳过下一步。查询或转换失败时，异常沿同一条 Future 链返回。 */
+internal inline fun <T : Any, R : Any> CompletableFuture<out T?>.thenComposeIfPresent(
+    crossinline transform: (T) -> CompletableFuture<out R?>?,
+): CompletableFuture<R?> {
+    return thenCompose { value ->
+        if (value == null) CompletableFuture.completedFuture<R?>(null)
+        else transform(value)?.thenApply<R?> { it } ?: CompletableFuture.completedFuture<R?>(null)
+    }
+}
+
 /** 将完成值、异常或取消统一转发到目标 Future。 */
 fun <T> CompletionStage<T>.completeInto(target: CompletableFuture<in T>) {
     whenComplete { value, throwable ->

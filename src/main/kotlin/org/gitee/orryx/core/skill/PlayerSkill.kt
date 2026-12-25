@@ -9,7 +9,6 @@ import org.gitee.orryx.api.events.player.skill.OrryxPlayerSkillCastEvents
 import org.gitee.orryx.api.events.player.skill.OrryxPlayerSkillClearEvents
 import org.gitee.orryx.api.events.player.skill.OrryxPlayerSkillLevelEvents
 import org.gitee.orryx.api.events.player.skill.OrryxPlayerSkillSaveEvents
-import org.gitee.orryx.command.OrryxTestCommand
 import org.gitee.orryx.core.GameManager
 import org.gitee.orryx.core.common.timer.SkillTimer
 import org.gitee.orryx.core.kether.parameter.IParameter
@@ -22,9 +21,6 @@ import org.gitee.orryx.dao.persistence.PersistenceManager
 import org.gitee.orryx.dao.pojo.PlayerSkillPO
 import org.gitee.orryx.module.mana.IManaManager
 import org.gitee.orryx.utils.Tuple2
-import org.gitee.orryx.utils.castSkill
-import org.gitee.orryx.utils.castSkillAsync
-import org.gitee.orryx.utils.castSkillRawAsync
 import org.gitee.orryx.utils.finishSaveCallback
 import org.gitee.orryx.utils.mainThreadFuture
 import org.gitee.orryx.utils.thenApplyMain
@@ -76,27 +72,34 @@ class PlayerSkill(
     override fun castAsync(parameter: IParameter, consume: Boolean): CompletableFuture<CastResult> {
         val skillParameter = parameter as? SkillParameter
             ?: return CompletableFuture.completedFuture(CastResult.PARAMETER)
-        val effectiveConsume = consume && !OrryxTestCommand.isUnlimited(player)
-        return if (effectiveConsume) {
-            SkillCastCoordinator.enqueue(player.uniqueId) {
-                castWithinTransactionAsync(skillParameter, true)
+        val definition = SkillLoaderManager.getSkillLoader(key)
+            ?: return CompletableFuture.completedFuture(CastResult.CANCELED)
+        return if (consume && !UnlimitedMode.isEnabled(uuid)) {
+            SkillCastCoordinator.enqueue(uuid) {
+                castWithinTransactionAsync(skillParameter, true, definition)
             }
         } else {
-            castWithinTransactionAsync(skillParameter, false)
+            castWithinTransactionAsync(skillParameter, false, definition)
         }
     }
 
     internal fun castWithinTransactionAsync(
         parameter: SkillParameter,
         consume: Boolean,
+        definition: ISkill,
     ): CompletableFuture<CastResult> {
+        if (parameter.skill != key || parameter.player.uniqueId != uuid) {
+            return CompletableFuture.completedFuture(CastResult.PARAMETER)
+        }
         return mainThreadFuture {
-            OrryxPlayerSkillCastEvents.Cast(player, this, parameter).call()
+            val caster = parameter.player
+            caster.isOnline && parameter.getSkill() === definition &&
+                OrryxPlayerSkillCastEvents.Cast(caster, this, parameter).call()
         }.thenCompose { allowed ->
-            if (!allowed) {
+            if (!allowed || parameter.getSkill() !== definition) {
                 CompletableFuture.completedFuture(CastResult.CANCELED)
             } else {
-                skill.castSkillRawAsync(player, parameter, consume)
+                definition.castSkillRawAsync(parameter.player, parameter, consume)
             }
         }
     }

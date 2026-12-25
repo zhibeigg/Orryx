@@ -4,6 +4,9 @@ import org.bukkit.Location
 import org.bukkit.World
 import org.bukkit.entity.LivingEntity
 import org.bukkit.util.Vector
+import org.gitee.orryx.core.collider.AxialVolume
+import org.gitee.orryx.core.targets.ITarget
+import org.gitee.orryx.utils.toTarget
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -110,6 +113,34 @@ internal object GeometryBroadPhase {
             Vector(location.x, location.y + entity.height / 2.0, location.z),
             Vector(entity.width / 2.0, entity.height / 2.0, entity.width / 2.0)
         )
+    }
+
+    /** 以轴线中点为查询中心，覆盖两个端面，支持负的前移量和垂直偏移。 */
+    fun axialTargets(
+        world: World,
+        start: Location,
+        axis: Vector,
+        length: Double,
+        startRadius: Double,
+        endRadius: Double,
+    ): List<ITarget<*>> {
+        if (!length.isFinite() || length < 0 || !axis.isFinite() ||
+            !startRadius.isFinite() || !endRadius.isFinite() || startRadius < 0 || endRadius < 0 ||
+            !start.x.isFinite() || !start.y.isFinite() || !start.z.isFinite()
+        ) return emptyList()
+        val half = length * 0.5
+        val radius = max(startRadius, endRadius)
+        val center = start.clone().add(axis.clone().multiply(half))
+        val volume = AxialVolume(axis.x, axis.y, axis.z, length, startRadius, endRadius)
+        return world.getNearbyEntities(
+            center, abs(axis.x) * half + radius, abs(axis.y) * half + radius, abs(axis.z) * half + radius,
+        ).mapNotNull { entity ->
+            val point = entity.location
+            val inside = volume.contains(
+                point.x - start.x, point.y + entity.height / 2 - start.y, point.z - start.z, entity.width / 2,
+            )
+            if (inside) entity.toTarget() else null
+        }
     }
 
     fun segmentBounds(start: Vector, end: Vector): Bounds {

@@ -9,7 +9,6 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.put
 import org.bukkit.Bukkit
-import org.gitee.orryx.core.kether.ScriptManager
 import taboolib.common.LifeCycle
 import taboolib.common.platform.Awake
 import taboolib.common.platform.function.console
@@ -169,11 +168,11 @@ object KetherDocsPublisher {
     }
 
     private fun validateRegistry() {
-        require(ScriptManager.wikiActions.isNotEmpty()) { "未注册任何 Kether Action 文档" }
-        KetherDocsContract.requireActionDescriptions(ScriptManager.wikiActions.toList())
-        require(ScriptManager.wikiSelectors.isNotEmpty()) { "未注册任何 Selector 文档" }
-        require(ScriptManager.wikiTriggers.isNotEmpty()) { "未注册任何 Trigger 文档" }
-        require(ScriptManager.wikiProperties.isNotEmpty()) { "未注册任何 Property 文档" }
+        require(ScriptMetadata.actions.isNotEmpty()) { "未注册任何 Kether Action 文档" }
+        KetherDocsContract.requireActionDescriptions(ScriptMetadata.actions.toList())
+        require(ScriptMetadata.selectors.isNotEmpty()) { "未注册任何 Selector 文档" }
+        require(ScriptMetadata.triggers.isNotEmpty()) { "未注册任何 Trigger 文档" }
+        require(ScriptMetadata.properties.isNotEmpty()) { "未注册任何 Property 文档" }
     }
 
     fun sanitizeVersion(version: String): String = org.gitee.orryx.module.wiki.sanitizeVersion(version)

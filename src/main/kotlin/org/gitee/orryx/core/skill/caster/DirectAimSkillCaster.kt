@@ -5,12 +5,11 @@ import org.gitee.orryx.core.kether.parameter.SkillParameter
 import org.gitee.orryx.core.message.PluginMessageHandler
 import org.gitee.orryx.core.skill.CastResult
 import org.gitee.orryx.core.skill.ISkill
+import org.gitee.orryx.core.skill.startCast
 import org.gitee.orryx.core.skill.skills.DirectAimSkill
 import org.gitee.orryx.utils.DEFAULT_PICTURE
-import org.gitee.orryx.utils.consumeForStartup
-import org.gitee.orryx.utils.finishConsumption
+import org.gitee.orryx.utils.completeInto
 import org.gitee.orryx.utils.runCustomAction
-import org.gitee.orryx.utils.startSkillAction
 import org.gitee.orryx.utils.thenComposeMain
 import org.gitee.orryx.utils.toTarget
 import taboolib.common5.cdouble
@@ -49,29 +48,13 @@ object DirectAimSkillCaster : ISkillCaster {
     ): CompletableFuture<CastResult> {
         val result = CompletableFuture<CastResult>()
         PluginMessageHandler.requestAiming(player, skill.key, DEFAULT_PICTURE, aimSize, aimRadius) { aimInfo ->
-            aimInfo.onSuccess { info ->
+            aimInfo.mapCatching { info ->
                 if (info.skillId != skill.key) {
                     result.complete(CastResult.CANCELED)
-                    return@onSuccess
+                    return@mapCatching
                 }
                 parameter.origin = info.location.toTarget()
-                val startup = if (consume) {
-                    skill.consumeForStartup(player, parameter).thenComposeMain { consumption ->
-                        if (consumption.result == CastResult.SUCCESS) {
-                            parameter.finishConsumption(consumption) {
-                                parameter.startSkillAction(mapOf("aimRadius" to aimRadius, "aimSize" to aimSize))
-                            }
-                        } else {
-                            CompletableFuture.completedFuture(consumption.result)
-                        }
-                    }
-                } else {
-                    parameter.startSkillAction(mapOf("aimRadius" to aimRadius, "aimSize" to aimSize))
-                        .thenApply { CastResult.SUCCESS }
-                }
-                startup.whenComplete { castResult, throwable ->
-                    if (throwable == null) result.complete(castResult) else result.completeExceptionally(throwable)
-                }
+                skill.startCast(player, parameter, consume, mapOf("aimRadius" to aimRadius, "aimSize" to aimSize)).completeInto(result)
             }.onFailure { result.completeExceptionally(it) }
         }
         return result

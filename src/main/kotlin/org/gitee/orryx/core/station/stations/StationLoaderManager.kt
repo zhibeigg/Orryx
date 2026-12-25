@@ -3,93 +3,59 @@ package org.gitee.orryx.core.station.stations
 import kotlinx.coroutines.launch
 import org.bukkit.entity.Player
 import org.bukkit.event.Cancellable
-import org.gitee.orryx.api.OrryxAPI
+import org.gitee.orryx.core.kether.compileScript
 import org.gitee.orryx.api.OrryxAPI.Companion.pluginScope
 import org.gitee.orryx.core.common.timer.StationTimer
 import org.gitee.orryx.core.kether.PlayerRunningSpace
 import org.gitee.orryx.core.kether.ScriptManager
 import org.gitee.orryx.core.kether.parameter.StationParameter
-import org.gitee.orryx.core.reload.Reload
+import org.gitee.orryx.core.reload.RuntimeCatalog
+import org.gitee.orryx.core.reload.DefinitionLoader
+import org.gitee.orryx.core.reload.RuntimeLoader
 import org.gitee.orryx.core.station.TriggerManager
-import org.gitee.orryx.utils.consoleMessage
-import org.gitee.orryx.utils.files
-import org.gitee.orryx.utils.getBytes
-import org.gitee.orryx.utils.orryxEnvironmentNamespaces
-import taboolib.common.LifeCycle
-import taboolib.common.platform.Awake
 import taboolib.common.platform.ProxyCommandSender
 import taboolib.common.platform.event.EventPriority
 import taboolib.common.platform.event.ProxyListener
 import taboolib.common.platform.function.registerBukkitListener
-import taboolib.common.platform.function.unregisterListener
 import taboolib.common.platform.function.warning
-import taboolib.common.util.unsafeLazy
-import taboolib.module.configuration.Configuration
 import taboolib.module.kether.Script
 import taboolib.module.kether.ScriptContext
-import taboolib.module.kether.ScriptService
 
 object StationLoaderManager {
 
-    private val stationMap by unsafeLazy { hashMapOf<String, IStation>() }
-    private val listenerList by unsafeLazy { mutableListOf<ProxyListener>() }
+    internal fun getStationLoader(stationLoader: String): IStation? = RuntimeLoader.current.stations[stationLoader]
 
-    internal fun getStationLoader(stationLoader: String): IStation? {
-        return stationMap[stationLoader]
-    }
+    internal fun getStationLoaders(): Map<String, IStation> = RuntimeLoader.current.stations
 
-    internal fun getStationLoaders(): Map<String, IStation> {
-        return stationMap
-    }
+    internal fun loadScript(station: StationLoader): Script = compileScript(station.key, station.actions)
 
-    @Reload(1)
-    @Awake(LifeCycle.ENABLE)
-    private fun reload() {
-        listenerList.forEach { unregisterListener(it) }
-        listenerList.clear()
-        stationMap.clear()
-        files("stations", "example.yml") { file ->
-            val configuration = Configuration.loadFromFile(file)
-            val station = StationLoader(file.nameWithoutExtension, configuration)
-            stationMap[station.key] = station
-        }
-        autoRegister()
-        consoleMessage("&e┣&7Triggers loaded &e${TriggerManager.stationTriggersMap.size} &a√")
-        consoleMessage("&e┣&7Stations loaded &e${stationMap.size} &a√")
-    }
-
-    internal fun loadScript(station: StationLoader): Script? {
-        return try {
-            OrryxAPI.ketherScriptLoader.load(ScriptService, station.key, getBytes(station.actions), orryxEnvironmentNamespaces)
-        } catch (ex: Exception) {
-            ex.printStackTrace()
-            warning("Station: ${station.configuration.file}")
-            null
-        }
-    }
-
-    private fun autoRegister() {
-        val events = stationMap.map { it.value.event }.distinct()
-        events.forEach { event ->
-            val trigger = TriggerManager.stationTriggersMap[event] ?: return@forEach
-            val list = stationMap.filter { it.value.event == event }.values
-            list.groupBy { it.priority }.forEach { (priority, sub) ->
-                sub.sortedByDescending { it.weight }.also {
-                    try {
-                        trigger.register(priority, it)
-                    } catch (_: Throwable) {
-                    }
-                }
+    internal fun register(catalog: RuntimeCatalog, listeners: MutableList<ProxyListener>, loader: DefinitionLoader) {
+        val groups = catalog.stations.values.groupBy { it.event to it.priority }
+        groups.forEach { (key, stations) ->
+            val (event, priority) = key
+            val trigger = TriggerManager.stationTriggersMap[event]
+            if (trigger == null) {
+                // 允许未安装对应软依赖的服务器共用一套中转站配置。
+                warning("未注册触发器 $event，跳过中转站 ${stations.joinToString { it.key }}")
+                return@forEach
             }
+            loader.read("中转站 $event ($priority)") {
+                trigger.register(catalog, priority, stations.sortedByDescending { it.weight })
+            }?.let { listeners += it }
         }
     }
 
-    private fun <E> IStationTrigger<E>.register(priority: EventPriority, stations: List<IStation>) {
+    private fun <E> IStationTrigger<E>.register(
+        catalog: RuntimeCatalog,
+        priority: EventPriority,
+        stations: List<IStation>,
+    ): ProxyListener {
         stations.forEach { station ->
             station.map = specialKeys.associateWith { (station as? StationLoader)?.options?.get(it) }
             onRegister(station, station.map)
         }
-        listenerList += registerBukkitListener(clazz, priority, false) { event ->
+        return registerBukkitListener(clazz, priority, false) { event ->
+            if (RuntimeLoader.current !== catalog) return@registerBukkitListener
             stations.forEach { station ->
                 if (station.ignoreCancelled && event is Cancellable && event.isCancelled) return@forEach
                 if (onCheck(station, event, station.map)) {
@@ -105,9 +71,9 @@ object StationLoaderManager {
     }
 
     private fun <E> IStationTrigger<E>.startStation(sender: ProxyCommandSender, station: IStation, map: Map<String, Any?>, event: E, parameter: StationParameter<E>) {
-        lateinit var context: ScriptContext
-        val player = sender.castSafely<Player>()
+        val player = (sender.origin as? Player)
         fun run() {
+            if (getStationLoader(station.key) !== station) return
             val playerRunningSpace =
                 if (player != null) {
                     ScriptManager.runningStationScriptsMap.getOrPut(player.uniqueId) { PlayerRunningSpace(player) }
@@ -115,19 +81,20 @@ object StationLoaderManager {
                     null
                 }
 
+            var context: ScriptContext? = null
             ScriptManager.runScript(sender, parameter, station.script ?: error("请修复中转站${station.key}的脚本配置")) {
                 context = this
                 onStart(this, event, map)
-                playerRunningSpace?.invoke(context, station.key)
+                playerRunningSpace?.invoke(this, station.key)
             }.whenComplete { _, scriptFailure ->
                 var failure = scriptFailure
                 try {
-                    onEnd(context, event, map)
+                    context?.let { onEnd(it, event, map) }
                 } catch (throwable: Throwable) {
                     if (failure == null) failure = throwable else if (failure !== throwable) failure?.addSuppressed(throwable)
                 } finally {
                     try {
-                        playerRunningSpace?.release(context, station.key)
+                        context?.let { playerRunningSpace?.release(it, station.key) }
                     } catch (throwable: Throwable) {
                         if (failure == null) failure = throwable else if (failure !== throwable) failure?.addSuppressed(throwable)
                     }

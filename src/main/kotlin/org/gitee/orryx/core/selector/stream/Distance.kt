@@ -31,26 +31,11 @@ object Distance: ISelectorStream {
         val minDistSq = minDist * minDist
         val maxDistSq = maxDist * maxDist
 
-        if (parameter.reverse) {
-            // !@distance: 移除在范围内的，保留范围外的
-            container.removeIf {
-                if (it is ITargetLocation<*>) {
-                    val distSq = it.location.distanceSquared(originLoc)
-                    distSq in minDistSq..maxDistSq
-                } else {
-                    false
-                }
-            }
-        } else {
-            // @distance: 只保留在范围内的
-            container.removeIf {
-                if (it is ITargetLocation<*>) {
-                    val distSq = it.location.distanceSquared(originLoc)
-                    distSq !in minDistSq..maxDistSq
-                } else {
-                    true
-                }
-            }
+        container.removeIf { target ->
+            val location = (target as? ITargetLocation<*>)?.location
+            val matches = location != null && location.world == originLoc.world &&
+                location.distanceSquared(originLoc) in minDistSq..maxDistSq
+            matches == parameter.reverse
         }
     }
 }

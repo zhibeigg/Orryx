@@ -115,7 +115,7 @@ object SkillTimer : ITimer {
     }
 
     fun increaseAsync(sender: ProxyCommandSender, tag: String, amount: Long): java.util.concurrent.CompletableFuture<Unit> {
-        val player = sender.castSafely<Player>() ?: return java.util.concurrent.CompletableFuture.completedFuture(Unit)
+        val player = (sender.origin as? Player) ?: return java.util.concurrent.CompletableFuture.completedFuture(Unit)
         return player.getSkill(tag).thenApplyMain { skill ->
             val event = OrryxPlayerSkillCooldownEvents.Increase.Pre(player, skill ?: return@thenApplyMain Unit, amount)
             if (event.call()) {
@@ -136,7 +136,7 @@ object SkillTimer : ITimer {
     }
 
     fun reduceAsync(sender: ProxyCommandSender, tag: String, amount: Long): java.util.concurrent.CompletableFuture<Unit> {
-        val player = sender.castSafely<Player>() ?: return java.util.concurrent.CompletableFuture.completedFuture(Unit)
+        val player = (sender.origin as? Player) ?: return java.util.concurrent.CompletableFuture.completedFuture(Unit)
         return player.getSkill(tag).thenApplyMain { skill ->
             val event = OrryxPlayerSkillCooldownEvents.Reduce.Pre(player, skill ?: return@thenApplyMain Unit, amount)
             if (event.call()) {
@@ -153,7 +153,7 @@ object SkillTimer : ITimer {
     }
 
     fun setAsync(sender: ProxyCommandSender, tag: String, amount: Long): java.util.concurrent.CompletableFuture<Unit> {
-        val player = sender.castSafely<Player>() ?: return java.util.concurrent.CompletableFuture.completedFuture(Unit)
+        val player = (sender.origin as? Player) ?: return java.util.concurrent.CompletableFuture.completedFuture(Unit)
         return player.getSkill(tag).thenApplyMain { skill ->
             val event = OrryxPlayerSkillCooldownEvents.Set.Pre(player, skill ?: return@thenApplyMain Unit, amount)
             if (event.call()) {
@@ -172,7 +172,7 @@ object SkillTimer : ITimer {
     }
 
     override fun getCooldownMap(sender: ProxyCommandSender): MutableMap<String, CooldownEntry> {
-        val playerId = sender.castSafely<Player>()?.uniqueId ?: throw IllegalArgumentException("Sender must be a Player")
+        val playerId = (sender.origin as? Player)?.uniqueId ?: throw IllegalArgumentException("Sender must be a Player")
         return playerCooldowns.getOrPut(playerId) { ConcurrentHashMap() }
     }
 

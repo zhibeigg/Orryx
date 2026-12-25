@@ -3,7 +3,7 @@ package org.gitee.orryx.core.reload
 import com.germ.germplugin.api.event.GermReloadEvent
 import org.bukkit.event.player.PlayerCommandPreprocessEvent
 import org.bukkit.event.server.ServerCommandEvent
-import org.gitee.orryx.api.Orryx
+import org.gitee.orryx.api.events.OrryxSkillReloadEvent
 import org.gitee.orryx.api.events.OrryxPluginReloadEvent
 import org.gitee.orryx.api.interfaces.IReloadAPI
 import org.gitee.orryx.utils.consoleMessage
@@ -14,6 +14,7 @@ import taboolib.common.platform.Awake
 import taboolib.common.platform.Ghost
 import taboolib.common.platform.PlatformFactory
 import taboolib.common.platform.event.SubscribeEvent
+import taboolib.common.platform.function.isPrimaryThread
 import taboolib.common.platform.function.submit
 import taboolib.common.util.unsafeLazy
 import taboolib.library.reflex.ClassMethod
@@ -59,6 +60,8 @@ object ReloadAPI: IReloadAPI, ClassVisitor(3) {
         }
     }
 
+    private var reloading = false
+
     override fun reload() {
         val report = reloadWithReport()
         if (!report.success) consoleMessage("&c[Orryx] ${report.summary()}")
@@ -66,14 +69,27 @@ object ReloadAPI: IReloadAPI, ClassVisitor(3) {
 
     /** 必须在 Bukkit 主线程调用，返回事件取消与每个重载函数的明确执行报告。 */
     fun reloadWithReport(): ReloadReport {
+        if (!isPrimaryThread || reloading) {
+            val message = if (reloading) "已有重载正在执行" else "请在主线程执行重载"
+            return ReloadReport(false, false, listOf(ReloadFailure("event", "reload", message)))
+        }
+        reloading = true
+        return try {
+            performReload()
+        } finally {
+            reloading = false
+        }
+    }
+
+    private fun performReload(): ReloadReport {
         val event = OrryxPluginReloadEvent()
         val eventAccepted = try {
-            event.call()
+            event.call() && OrryxSkillReloadEvent().call()
         } catch (throwable: Throwable) {
             return ReloadReport(
                 success = false,
                 cancelled = false,
-                failures = listOf(ReloadFailure("event", "OrryxPluginReloadEvent", failureMessage(throwable))),
+                failures = listOf(ReloadFailure("event", "重载事件", failureMessage(throwable))),
             )
         }
         if (!eventAccepted) return ReloadReport(success = false, cancelled = true, failures = emptyList())
@@ -81,9 +97,9 @@ object ReloadAPI: IReloadAPI, ClassVisitor(3) {
         consoleMessage("&e┏━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
         val failures = mutableListOf<ReloadFailure>()
         try {
-            Orryx.config.reload()
+            RuntimeLoader.reload()
         } catch (throwable: Throwable) {
-            failures += ReloadFailure("config", "config.yml", failureMessage(throwable))
+            failures += ReloadFailure("config", "核心配置", failureMessage(throwable))
         }
         if (failures.isEmpty()) {
             val extensions = event.getFunctions()
@@ -114,7 +130,7 @@ object ReloadAPI: IReloadAPI, ClassVisitor(3) {
     }
 
     private fun failureMessage(throwable: Throwable): String {
-        val cause = throwable.cause ?: throwable
+        val cause = if (throwable is java.lang.reflect.InvocationTargetException) throwable.cause ?: throwable else throwable
         return cause.message ?: cause.javaClass.simpleName
     }
 

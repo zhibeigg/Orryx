@@ -14,7 +14,6 @@ import kotlinx.coroutines.*
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.encodeToJsonElement
 import org.gitee.orryx.api.Orryx
-import org.gitee.orryx.core.kether.ScriptManager
 import org.gitee.orryx.utils.consoleMessage
 import org.gitee.orryx.utils.debug
 import taboolib.common.LifeCycle
@@ -177,10 +176,10 @@ object LarkSuite {
     }
 
     private suspend fun CoroutineScope.createDocumentBlocks(token: String, documentId: String) {
-        val actionGroup = ScriptManager.wikiActions.groupBy { it.group }
-        val selectorsGroup = ScriptManager.wikiSelectors.groupBy { it.type }
-        val triggersGroup = ScriptManager.wikiTriggers.groupBy { it.group }
-        val propertiesGroup = ScriptManager.wikiProperties.groupBy { it.group }
+        val actionGroup = ScriptMetadata.actions.groupBy { it.group }
+        val selectorsGroup = ScriptMetadata.selectors.groupBy { it.type }
+        val triggersGroup = ScriptMetadata.triggers.groupBy { it.group }
+        val propertiesGroup = ScriptMetadata.properties.groupBy { it.group }
         debug { actionGroup.mapValues { it.value.map { action -> action.name } }.toString() }
         debug { selectorsGroup.mapValues { it.value.map { selector -> selector.name } }.toString() }
         debug { triggersGroup.mapValues { it.value.map { trigger -> trigger.key } }.toString() }

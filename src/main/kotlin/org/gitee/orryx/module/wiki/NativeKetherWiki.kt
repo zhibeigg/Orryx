@@ -1,6 +1,5 @@
 package org.gitee.orryx.module.wiki
 
-import org.gitee.orryx.core.kether.ScriptManager
 import taboolib.common.LifeCycle
 import taboolib.common.platform.Awake
 
@@ -11,7 +10,7 @@ object NativeKetherWiki {
 
     @Awake(LifeCycle.ENABLE)
     private fun register() {
-        val actions = ScriptManager.wikiActions
+        val actions = ScriptMetadata.actions
 
         // ========== 控制流 ==========
         val flow = "Kether原生-控制流"
@@ -296,7 +295,7 @@ object NativeKetherWiki {
             .addEntry("脚本内容", Type.STRING)
             .description("执行 JEXL3 脚本，支持 invoke dynamic <action>").result("脚本返回值", Type.ANY)
         // ========== 原版 ScriptProperty ==========
-        val properties = ScriptManager.wikiProperties
+        val properties = ScriptMetadata.properties
 
         properties += Property.new("Kether原生-属性", "String", "string.operator")
             .description("字符串属性操作")

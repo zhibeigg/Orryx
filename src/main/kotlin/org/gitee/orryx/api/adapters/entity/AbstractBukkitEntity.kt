@@ -115,8 +115,7 @@ open class AbstractBukkitEntity(private val instance: Entity) : IEntity, ITarget
 
     override fun hashCode(): Int = instance.hashCode()
 
-    override fun equals(other: Any?): Boolean = when (other) {
-        this -> true
+    override fun equals(other: Any?): Boolean = this === other || when (other) {
         is AbstractBukkitEntity -> instance == other.instance
         is Entity -> instance == other
         else -> false

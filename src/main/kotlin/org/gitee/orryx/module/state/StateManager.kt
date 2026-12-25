@@ -16,7 +16,10 @@ import org.bukkit.event.entity.EntityDamageEvent
 import org.bukkit.event.player.PlayerItemHeldEvent
 import org.bukkit.event.player.PlayerQuitEvent
 import org.bukkit.event.player.PlayerRespawnEvent
-import org.gitee.orryx.api.OrryxAPI
+import org.gitee.orryx.core.kether.compileScript
+import org.gitee.orryx.core.reload.DefinitionLoader
+import org.gitee.orryx.core.reload.RuntimeLoader
+import org.gitee.orryx.core.skill.ISkill
 import org.gitee.orryx.api.events.player.job.OrryxPlayerJobChangeEvents
 import org.gitee.orryx.compat.dragoncore.DragonCoreCustomPacketSender
 import org.gitee.orryx.core.common.keyregister.KeyRegisterManager
@@ -32,8 +35,6 @@ import priv.seventeen.artist.arcartx.event.client.ClientEntityLeaveEvent
 import priv.seventeen.artist.arcartx.event.client.ClientKeyPressEvent
 import priv.seventeen.artist.arcartx.event.client.ClientKeyReleaseEvent
 import priv.seventeen.artist.arcartx.internal.network.NetworkMessageSender
-import taboolib.common.LifeCycle
-import taboolib.common.platform.Awake
 import taboolib.common.platform.Ghost
 import taboolib.common.platform.event.EventPriority
 import taboolib.common.platform.event.SubscribeEvent
@@ -46,7 +47,6 @@ import taboolib.module.configuration.Config
 import taboolib.module.configuration.ConfigFile
 import taboolib.module.configuration.Configuration
 import taboolib.module.kether.Script
-import taboolib.module.kether.ScriptService
 import taboolib.module.kether.orNull
 import taboolib.platform.util.onlinePlayers
 import java.util.*
@@ -57,12 +57,7 @@ import java.util.concurrent.atomic.AtomicLong
 object StateManager {
 
     private val playerDataMap = ConcurrentHashMap<UUID, PlayerData>()
-    @Volatile
-    private var statusMap: Map<String, Status> = emptyMap()
-    @Volatile
-    private var controllerMap: Map<String, Configuration> = emptyMap()
-    @Volatile
-    private var globalState: Map<String, IActionState> = emptyMap()
+    private val controllerMap get() = RuntimeLoader.current.controllers
     private val statusCheckGeneration = ConcurrentHashMap<UUID, AtomicLong>()
 
     private val playerInvisibleHandTaskMap = ConcurrentHashMap<UUID, SimpleTimeoutTask>()
@@ -75,50 +70,21 @@ object StateManager {
     lateinit var state: ConfigFile
         private set
 
-    /**
-     * @see org.gitee.orryx.core.skill.SkillLoaderManager.reload
-     * */
-    internal fun reload(skillMap: Map<String, ICastSkill>) {
-        val loaded = LinkedHashMap<String, IActionState>()
-        try {
-            state.reload()
-            state.getConfigurationSection("GlobalStates")?.getKeys(false)?.forEach { key ->
-                val section = state.getConfigurationSection("GlobalStates.$key")
-                    ?: error("GlobalStates.$key 配置节点不存在")
-                loaded[key] = load(key, section)
-            }
-            skillMap.forEach { (key, skill) -> loaded[key] = SkillState(skill) }
-        } catch (throwable: Throwable) {
-            warning("GlobalState 重载失败，继续使用旧快照: ${throwable.message}")
-            throwable.printStackTrace()
-            return
+    internal fun prepareGlobal(config: Configuration, skills: Map<String, ISkill>, loader: DefinitionLoader): Map<String, IActionState> {
+        val loaded = linkedMapOf<String, IActionState>()
+        config.getConfigurationSection("GlobalStates")?.getKeys(false)?.forEach { key ->
+            loader.read("state.yml GlobalStates.$key") {
+                val section = config.getConfigurationSection("GlobalStates.$key") ?: error("配置节点不存在")
+                load(key, section)
+            }?.let { loaded[key] = it }
         }
-        globalState = loaded.toMap()
-        consoleMessage("&e┣&7GlobalState loaded &e${globalState.size} &a√")
+        skills.forEach { (key, skill) -> if (skill is ICastSkill) loaded[key] = SkillState(skill) }
+        return loaded
     }
 
-    @Awake(LifeCycle.ENABLE)
     @Reload(2)
-    private fun reload() {
-        val loadedControllers = LinkedHashMap<String, Configuration>()
-        val loadedStatuses = LinkedHashMap<String, Status>()
-        try {
-            files("controllers", "example.yml") { file ->
-                loadedControllers[file.nameWithoutExtension] = Configuration.loadFromFile(file)
-            }
-            files("status", "example.yml") { file ->
-                loadedStatuses[file.nameWithoutExtension] = Status(file.nameWithoutExtension, Configuration.loadFromFile(file))
-            }
-        } catch (throwable: Throwable) {
-            warning("State/Status 重载失败，继续使用旧快照: ${throwable.message}")
-            throwable.printStackTrace()
-            return
-        }
-        controllerMap = loadedControllers.toMap()
-        statusMap = loadedStatuses.toMap()
+    internal fun refreshPlayers() {
         keyPressThrottleMap.clear()
-        consoleMessage("&e┣&7Controllers loaded &e${controllerMap.size} &a√")
-        consoleMessage("&e┣&7Status loaded &e${statusMap.size} &a√")
         onlinePlayers.forEach(::autoCheckStatus)
     }
 
@@ -393,7 +359,7 @@ object StateManager {
         val data = playerDataMap.getOrPut(player.uniqueId) { PlayerData(player) }
         val future = CompletableFuture<Status?>()
         val generation = statusCheckGeneration.computeIfAbsent(player.uniqueId) { AtomicLong() }.incrementAndGet()
-        val ordered = statusMap.values.sortedWith(compareByDescending<Status> { it.options.priority }.thenBy { it.key })
+        val ordered = RuntimeLoader.current.statuses
         val checks = ordered.map { status ->
             status.options.getCondition(player).handle { value, throwable ->
                 if (throwable != null) {
@@ -438,25 +404,9 @@ object StateManager {
         }
     }
 
-    fun loadScript(state: IActionState, action: String): Script? {
-        return try {
-            OrryxAPI.ketherScriptLoader.load(ScriptService, state.key, getBytes(action), orryxEnvironmentNamespaces)
-        } catch (ex: Exception) {
-            warning("State: ${state.key}")
-            ex.printKetherErrorMessage()
-            null
-        }
-    }
+    fun loadScript(state: IActionState, action: String): Script? = compileScript("state@${state.key}", action)
 
-    fun loadScript(status: IStatus, action: String): Script? {
-        return try {
-            OrryxAPI.ketherScriptLoader.load(ScriptService, status.key, getBytes(action), orryxEnvironmentNamespaces)
-        } catch (ex: Exception) {
-            warning("Status: ${status.key}")
-            ex.printKetherErrorMessage()
-            null
-        }
-    }
+    fun loadScript(status: IStatus, action: String): Script? = compileScript("status@${status.key}", action)
 
     fun Player.statusData(): PlayerData {
         return playerDataMap.getOrPut(uniqueId) { PlayerData(this) }
@@ -467,7 +417,7 @@ object StateManager {
     }
 
     fun getGlobalState(key: String): IActionState? {
-        return globalState[key]
+        return RuntimeLoader.current.globalStates[key]
     }
 
     fun getController(key: String): Configuration? {

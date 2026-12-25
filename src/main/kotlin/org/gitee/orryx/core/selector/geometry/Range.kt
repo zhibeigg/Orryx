@@ -1,18 +1,14 @@
 package org.gitee.orryx.core.selector.geometry
 
 import org.bukkit.entity.LivingEntity
-import org.gitee.orryx.api.adapters.entity.AbstractBukkitEntity
-import org.gitee.orryx.core.kether.actions.math.hitbox.collider.local.LocalAABB
-import org.gitee.orryx.core.kether.actions.math.hitbox.collider.local.LocalSphere
+import org.gitee.orryx.core.collider.intersectsEntityBox
 import org.gitee.orryx.core.parser.StringParser
 import org.gitee.orryx.core.selector.ISelectorGeometry
 import org.gitee.orryx.core.targets.ITarget
-import org.gitee.orryx.core.targets.ITargetLocation
 import org.gitee.orryx.module.wiki.Selector
 import org.gitee.orryx.module.wiki.SelectorType
 import org.gitee.orryx.module.wiki.Type
 import org.gitee.orryx.utils.*
-import org.joml.Vector3d
 import taboolib.common.platform.function.adaptLocation
 import taboolib.module.effect.createSphere
 import taboolib.module.kether.ScriptContext
@@ -32,18 +28,19 @@ object Range: ISelectorGeometry {
 
         val r = parameter.read<Double>(0, 10.0)
 
-        val entities = origin.world.getNearbyEntities(origin.location, r, r, r)
-        val hitbox = LocalSphere<ITargetLocation<*>>(Vector3d(), r, origin.coordinateConverter())
-        return entities.mapNotNull {
-            if (it == origin.getSource()) return@mapNotNull it.toTarget()
-            if (it is LivingEntity) {
-                val aabb = LocalAABB<AbstractBukkitEntity>(
-                    Vector3d(0.0, it.height / 2, 0.0),
-                    Vector3d(it.width / 2, it.height / 2, it.width / 2),
-                    it.abstract().coordinateConverter()
-                )
-                it.toTarget().takeIf { isColliding(hitbox, aabb) }
-            } else null
+        if (!r.isFinite() || r < 0.0) return emptyList()
+        val center = origin.location
+        val source = origin.getSource()
+        val radiusSquared = r * r
+        return origin.world.getNearbyEntities(center, r, r, r).mapNotNull { entity ->
+            if (entity == source) return@mapNotNull entity.toTarget()
+            if (entity !is LivingEntity) return@mapNotNull null
+            val point = entity.location
+            val hit = intersectsEntityBox(
+                center.x - point.x, center.y - point.y, center.z - point.z,
+                entity.width / 2.0, entity.height, radiusSquared,
+            )
+            if (hit) entity.toTarget() else null
         }
     }
 
@@ -52,6 +49,7 @@ object Range: ISelectorGeometry {
 
         val r = parameter.read<Double>(0, 10.0)
 
-        return createSphere(adaptLocation(origin.eyeLocation), radius = r).calculateLocations().map { it }
+        if (!r.isFinite() || r < 0.0) return emptyList()
+        return createSphere(adaptLocation(origin.location), radius = r).calculateLocations()
     }
 }

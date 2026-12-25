@@ -2,11 +2,7 @@ package org.gitee.orryx.utils
 
 import org.bukkit.entity.Player
 import org.gitee.orryx.api.Orryx
-import org.gitee.orryx.api.ProfileAPI
-import org.gitee.orryx.api.TimedStatusApplication
 import org.gitee.orryx.api.events.player.skill.OrryxClearSkillLevelAndBackPointEvent
-import org.gitee.orryx.api.events.player.state.OrryxPlayerStateSkillEvents
-import org.gitee.orryx.core.common.timer.SkillTimer
 import org.gitee.orryx.core.job.IPlayerJob
 import org.gitee.orryx.core.kether.KetherScript
 import org.gitee.orryx.core.kether.ScriptManager
@@ -15,14 +11,9 @@ import org.gitee.orryx.core.kether.parameter.SkillTrigger
 import org.gitee.orryx.core.key.BindKeyLoaderManager
 import org.gitee.orryx.core.key.IBindKey
 import org.gitee.orryx.core.skill.*
-import org.gitee.orryx.core.skill.caster.SkillCasterRegistry
 import org.gitee.orryx.dao.cache.MemoryCache
 import org.gitee.orryx.dao.persistence.PersistenceManager
 import java.util.concurrent.ConcurrentHashMap
-import org.gitee.orryx.module.mana.IManaManager
-import org.gitee.orryx.module.state.StateManager
-import org.gitee.orryx.module.state.StateManager.statusData
-import org.gitee.orryx.module.state.states.SkillState
 import taboolib.common.platform.function.adaptPlayer
 import taboolib.module.configuration.util.ReloadAwareLazy
 import taboolib.module.kether.extend
@@ -35,12 +26,6 @@ const val PRESSING_AIM = "Pressing Aim"
 const val PASSIVE = "Passive"
 
 const val DEFAULT_PICTURE = "default"
-
-internal data class SkillSilenceApplication(
-    val timeout: Long,
-    val plannedState: SkillState.Running?,
-    val timedStatus: TimedStatusApplication?,
-)
 
 val silence: Boolean by ReloadAwareLazy(Orryx.config) { Orryx.config.getBoolean("Silence", false) }
 
@@ -55,48 +40,6 @@ internal fun SkillParameter.runSkillAction(map: Map<String, Any?> = emptyMap()):
             combinedMap
         )
     }
-}
-
-internal fun SkillParameter.startSkillAction(map: Map<String, Any?> = emptyMap()): CompletableFuture<Unit> {
-    val loader = SkillLoaderManager.getSkillLoader(skill ?: return CompletableFuture.completedFuture(Unit))
-        ?: return CompletableFuture.completedFuture(Unit)
-    val castSkill = loader as? ICastSkill
-        ?: return CompletableFuture<Unit>().also {
-            it.completeExceptionally(IllegalArgumentException("技能 ${loader.key} 不是可释放技能"))
-        }
-    val combinedMap = buildTriggerVariables() + map
-    return KetherScript(castSkill.key, castSkill.script ?: error("请修复技能配置中的错误${castSkill.key}"))
-        .startActions(this, combinedMap)
-}
-
-internal fun SkillParameter.finishConsumption(
-    consumption: StartupConsumption,
-    startup: () -> CompletableFuture<Unit>,
-): CompletableFuture<CastResult> {
-    val result = CompletableFuture<CastResult>()
-    val started = try {
-        startup()
-    } catch (throwable: Throwable) {
-        SkillCastCoordinator.rollbackConsumption(consumption, throwable).completeInto(result)
-        return result
-    }
-    result.whenComplete { _, _ ->
-        if (result.isCancelled) started.cancel(false)
-    }
-    started.whenComplete { _, throwable ->
-        if (throwable == null) {
-            SkillCastCoordinator.commitConsumption(consumption).whenComplete { committed, commitFailure ->
-                if (commitFailure == null) {
-                    result.complete(committed)
-                } else {
-                    SkillCastCoordinator.rollbackConsumption(consumption, commitFailure).completeInto(result)
-                }
-            }
-        } else {
-            SkillCastCoordinator.rollbackConsumption(consumption, throwable).completeInto(result)
-        }
-    }
-    return result
 }
 
 internal fun SkillParameter.runSkillExtendAction(
@@ -243,6 +186,9 @@ fun Player.getSkill(job: String, skill: String, create: Boolean = false): Comple
     val skillLoader = SkillLoaderManager.getSkillLoader(skill) ?: return CompletableFuture.completedFuture(null)
     return orryxProfile { profile ->
         MemoryCache.getPlayerSkill(uniqueId, profile.id, job, skill).thenComposeMain { cached ->
+            if (SkillLoaderManager.getSkillLoader(skill) !== skillLoader) {
+                return@thenComposeMain CompletableFuture.completedFuture(null)
+            }
             if (cached != null || !create) return@thenComposeMain CompletableFuture.completedFuture(cached)
             val tag = playerJobSkillDataTag(uniqueId, profile.id, job, skill)
             val creation = pendingSkillCreations.computeIfAbsent(tag) {
@@ -284,22 +230,6 @@ fun ICastSkill.consume(player: Player, parameter: SkillParameter): CompletableFu
     return SkillCastCoordinator.consume(player, parameter)
 }
 
-internal fun ICastSkill.consumeForStartup(
-    player: Player,
-    parameter: SkillParameter,
-): CompletableFuture<StartupConsumption> {
-    return SkillCastCoordinator.consumeForStartup(player, parameter)
-}
-
-internal fun ISkill.castSkillRawAsync(
-    player: Player,
-    parameter: SkillParameter,
-    consume: Boolean,
-): CompletableFuture<CastResult> {
-    return SkillCasterRegistry.getCaster(this)?.cast(this, player, parameter, consume)
-        ?: CompletableFuture.completedFuture(CastResult.PARAMETER)
-}
-
 fun ISkill.castSkillAsync(player: Player, parameter: SkillParameter, consume: Boolean = true): CompletableFuture<CastResult> {
     debug { "玩家 ${player.name} cast skill $key" }
     return if (consume) {
@@ -319,23 +249,7 @@ fun ISkill.castSkill(player: Player, parameter: SkillParameter, consume: Boolean
 }
 
 fun IPlayerSkill.tryCast(trigger: SkillTrigger = SkillTrigger.Unknown): CompletableFuture<CastResult> {
-    debug { "玩家 ${player.name} try cast skill $key" }
-    val parameter = parameter().apply { this.trigger = trigger }
-    return SkillCastCoordinator.enqueue(player.uniqueId) {
-        castCheck(parameter).thenComposeMain { checkResult ->
-            if (!checkResult.isSuccess()) {
-                CompletableFuture.completedFuture(checkResult)
-            } else if (this is PlayerSkill) {
-                castWithinTransactionAsync(parameter, true)
-            } else {
-                CompletableFuture.completedFuture(cast(parameter, true))
-            }
-        }
-    }.thenApplyMain { result ->
-        debug { "玩家 ${player.name} try cast skill result ${result.name}" }
-        if (!silence) result.sendLang(player)
-        result
-    }
+    return tryCastChecked(trigger)
 }
 
 fun CastResult.isSuccess(): Boolean {
@@ -368,50 +282,4 @@ fun IPlayerSkill.clearLevel(): CompletableFuture<SkillLevelResult> {
 
 fun ICastSkill.silence(skillParameter: SkillParameter, player: Player): Long {
     return silence(skillParameter, player, skillParameter.silenceValue(true))
-}
-
-internal fun ICastSkill.silence(skillParameter: SkillParameter, player: Player, timeout: Long): Long {
-    val application = applySilence(skillParameter, player, timeout)
-    try {
-        commitSilenceState(player, skillParameter, application)
-    } catch (throwable: Throwable) {
-        application.timedStatus?.let { receipt ->
-            ProfileAPI.restoreSilenceTransaction(player, receipt)
-        }
-        throw throwable
-    }
-    return application.timeout
-}
-
-internal fun ICastSkill.applySilence(
-    skillParameter: SkillParameter,
-    player: Player,
-    timeout: Long,
-): SkillSilenceApplication {
-    val data = player.statusData()
-    if (timeout >= 0) {
-        val configured = StateManager.getGlobalState(key) as? SkillState
-            ?: error("技能 $key 缺少对应的 SkillState")
-        val state = SkillState.Running(data, configured, timeout / 50)
-        val event = OrryxPlayerStateSkillEvents.Pre(player, skillParameter, timeout, state)
-        if (event.call()) {
-            event.state.duration = event.silence.coerceAtLeast(0L) / 50L
-            val timedStatus = ProfileAPI.applySilenceTransaction(player, event.silence)
-            return SkillSilenceApplication(event.silence, event.state, timedStatus)
-        }
-        return SkillSilenceApplication(event.silence, null, null)
-    }
-    return SkillSilenceApplication(0L, null, ProfileAPI.cancelSilenceTransaction(player))
-}
-
-internal fun commitSilenceState(
-    player: Player,
-    skillParameter: SkillParameter,
-    application: SkillSilenceApplication,
-) {
-    val state = application.plannedState ?: return
-    player.statusData().commitPreparedState(state)
-    runCatching {
-        OrryxPlayerStateSkillEvents.Post(player, skillParameter, application.timeout, state).call()
-    }.onFailure(Throwable::printStackTrace)
 }

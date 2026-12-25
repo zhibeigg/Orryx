@@ -4,26 +4,17 @@ import org.bukkit.entity.Player
 import taboolib.common.platform.command.CommandBody
 import taboolib.common.platform.command.subCommand
 import taboolib.platform.util.sendLang
-import java.util.*
+import org.gitee.orryx.core.skill.UnlimitedMode
 
 object OrryxTestCommand {
 
-    private val unlimits = mutableListOf<UUID>()
-
-    fun isUnlimited(player: Player): Boolean {
-        return unlimits.contains(player.uniqueId)
-    }
+    fun isUnlimited(player: Player): Boolean = UnlimitedMode.isEnabled(player.uniqueId)
 
     @CommandBody
     val unlimit = subCommand {
         exec<Player> {
-            if (unlimits.contains(sender.uniqueId)) {
-                unlimits.remove(sender.uniqueId)
-                sender.sendLang("out-unlimit-mode")
-            } else {
-                unlimits.add(sender.uniqueId)
-                sender.sendLang("in-unlimit-mode")
-            }
+            val enabled = UnlimitedMode.toggle(sender.uniqueId)
+            sender.sendLang(if (enabled) "in-unlimit-mode" else "out-unlimit-mode")
         }
     }
 }

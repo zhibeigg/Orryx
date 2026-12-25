@@ -17,25 +17,20 @@ fun bindKeys(): List<IBindKey> {
 }
 
 fun IBindKey.getBindSkill(player: Player): CompletableFuture<IPlayerSkill?> {
-    val future = CompletableFuture<IPlayerSkill?>()
-    player.job {
-        it.getBindSkills()[this]?.thenAccept { skill ->
-            future.complete(skill)
-        } ?: future.complete(null)
-    }.thenApply {
-        // 无职业时 job() 返回 null，确保 future 被 complete
-        if (it == null) {
-            future.complete(null)
+    return player.job().thenComposeMain { job ->
+        if (job == null) return@thenComposeMain CompletableFuture.completedFuture(null)
+        val group = BindKeyLoaderManager.getGroup(job.group)
+        val name = job.bindKeyOfGroup[group]?.get(this)
+        if (name == null || BindKeyLoaderManager.getBindKey(key) != this) {
+            CompletableFuture.completedFuture(null)
+        } else {
+            player.getSkill(job.key, name, create = true)
         }
     }
-    return future
 }
 
 fun IBindKey.tryCast(player: Player): CompletableFuture<CastResult?> {
-    val bindKey = this
-    return getBindSkill(player).thenCompose { skill ->
-        skill?.tryCast(SkillTrigger.Key(bindKey)) ?: CompletableFuture.completedFuture(null)
-    }
+    return getBindSkill(player).thenComposeIfPresent { it.tryCast(SkillTrigger.Key(this)) }
 }
 
 fun bindKeyOfGroupToMutableMap(bindKeyOfGroup: Map<String, Map<String, String?>>): MutableMap<IGroup, MutableMap<IBindKey, String?>> {

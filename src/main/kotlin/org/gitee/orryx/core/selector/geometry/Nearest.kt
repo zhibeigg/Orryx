@@ -13,6 +13,7 @@ import taboolib.common.platform.function.adaptLocation
 import taboolib.common.util.Location
 import taboolib.module.effect.createSphere
 import taboolib.module.kether.ScriptContext
+import java.util.PriorityQueue
 
 object Nearest: ISelectorGeometry {
 
@@ -33,15 +34,11 @@ object Nearest: ISelectorGeometry {
         if (amount <= 0 || !radius.isFinite() || radius < 0.0) return emptyList()
 
         val originLoc = origin.location
-        val originVector = originLoc.toVector()
-        return origin.world.getNearbyEntities(originLoc, radius, radius, radius)
-            .asSequence()
-            .filter { it != origin.getSource() }
-            .filter { it.location.toVector().distanceSquared(originVector) <= radius * radius + 1e-9 }
-            .sortedBy { it.location.distanceSquared(originLoc) }
-            .take(amount)
-            .map { it.toTarget() }
-            .toList()
+        val source = origin.getSource()
+        val entities = origin.world.getNearbyEntities(originLoc, radius, radius, radius)
+        return nearestWithin(entities, amount, radius * radius + 1e-9) { entity ->
+            if (entity == source) Double.POSITIVE_INFINITY else entity.location.distanceSquared(originLoc)
+        }.map { it.toTarget() }
     }
 
     override fun aFrameShowLocations(context: ScriptContext, parameter: StringParser.Entry): List<Location> {
@@ -50,6 +47,42 @@ object Nearest: ISelectorGeometry {
         val radius = parameter.read<Double>(1, 32.0)
         if (!radius.isFinite() || radius < 0.0) return emptyList()
 
-        return createSphere(adaptLocation(origin.eyeLocation), radius = radius).calculateLocations().map { it }
+        return createSphere(adaptLocation(origin.location), radius = radius).calculateLocations()
     }
+}
+
+private class Candidate<T>(val value: T, val distance: Double, val order: Int)
+
+/** 只维护最近的 amount 个目标，距离相等时保留原遍历顺序。 */
+internal fun <T : Any> nearestWithin(
+    values: Collection<T>,
+    amount: Int,
+    maximumSquared: Double,
+    distanceSquared: (T) -> Double,
+): List<T> {
+    if (amount <= 0 || values.isEmpty()) return emptyList()
+    if (amount == 1) {
+        var nearest: T? = null
+        var best = Double.POSITIVE_INFINITY
+        for (value in values) {
+            val distance = distanceSquared(value)
+            if (distance <= maximumSquared && distance < best) {
+                nearest = value
+                best = distance
+            }
+        }
+        return listOfNotNull(nearest)
+    }
+    val order = compareBy<Candidate<T>> { it.distance }.thenBy { it.order }
+    val heap = PriorityQueue(minOf(amount, values.size), order.reversed())
+    values.forEachIndexed { index, value ->
+        val distance = distanceSquared(value)
+        if (!distance.isFinite() || distance > maximumSquared) return@forEachIndexed
+        if (heap.size == amount) {
+            if (distance >= heap.peek().distance) return@forEachIndexed
+            heap.poll()
+        }
+        heap.add(Candidate(value, distance, index))
+    }
+    return heap.sortedWith(order).map { it.value }
 }

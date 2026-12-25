@@ -137,7 +137,7 @@ internal fun Any?.readContainer(context: ScriptContext): CompletableFuture<ICont
         this is Iterable<*> -> mergeAll(mapNotNull { it?.readContainer(context) }).also { debug { "readIterable" } }
 
         // 命令发送者处理
-        this is ProxyCommandSender -> castSafely<Player>()?.toTarget()?.readContainer(context).also { debug { "readProxyCommandSender" } }
+        this is ProxyCommandSender -> (origin as? Player)?.toTarget()?.readContainer(context).also { debug { "readProxyCommandSender" } }
 
         else -> null
     }

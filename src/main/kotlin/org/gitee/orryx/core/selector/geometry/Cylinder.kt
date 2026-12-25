@@ -9,7 +9,6 @@ import org.gitee.orryx.module.wiki.SelectorType
 import org.gitee.orryx.module.wiki.Type
 import org.gitee.orryx.utils.getParameter
 import org.gitee.orryx.utils.read
-import org.gitee.orryx.utils.toTarget
 import taboolib.common.platform.function.adaptLocation
 import taboolib.common.util.Location
 import taboolib.module.effect.createCircle
@@ -49,30 +48,7 @@ object Cylinder: ISelectorGeometry {
         // 将起点沿轴线偏移
         val startPoint = eyeLoc.clone().add(axis.clone().multiply(forward))
 
-        val searchRadius = maxOf(radius, height) + forward
-        val entities = origin.world.getNearbyEntities(origin.eyeLocation, searchRadius, searchRadius, searchRadius)
-
-        return entities.mapNotNull { entity ->
-            val entityCenter = entity.location.clone().add(0.0, entity.height / 2, 0.0)
-            val toEntity = entityCenter.toVector().subtract(startPoint.toVector())
-
-            // 实体在轴线上的投影距离
-            val projDist = toEntity.dot(axis)
-            if (projDist < 0 || projDist > height) return@mapNotNull null
-
-            // 实体到轴线的垂直距离
-            val projPoint = axis.clone().multiply(projDist)
-            val perpDist = toEntity.clone().subtract(projPoint).length()
-
-            // 考虑实体宽度
-            val entityOffset = entity.width / 2
-
-            if (perpDist <= radius + entityOffset) {
-                entity.toTarget()
-            } else {
-                null
-            }
-        }
+        return GeometryBroadPhase.axialTargets(origin.world, startPoint, axis, height, radius, radius)
     }
 
     override fun aFrameShowLocations(context: ScriptContext, parameter: StringParser.Entry): List<Location> {

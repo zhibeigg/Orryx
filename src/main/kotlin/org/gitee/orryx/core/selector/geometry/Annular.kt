@@ -37,7 +37,10 @@ object Annular : ISelectorGeometry {
         val max = parameter.read<Double>(1, 0.0)
         val high = parameter.read<Double>(2, 0.0)
 
-        val broadRadius = maxOf(min, max).coerceAtLeast(0.0)
+        if (!min.isFinite() || !max.isFinite() || !high.isFinite() ||
+            min < 0.0 || max < min || high < 0.0
+        ) return emptyList()
+        val broadRadius = max
         val bounds = GeometryBroadPhase.Bounds(
             location.toVector(),
             Vector(broadRadius, abs(high) / 2.0, broadRadius)

@@ -34,8 +34,8 @@ object OrryxCommand {
 
     @CommandBody
     val reload = subCommandExec<ProxyCommandSender> {
-        ReloadAPI.reload()
-        sender.sendMessage("Orryx 重载成功")
+        val report = ReloadAPI.reloadWithReport()
+        sender.sendMessage(if (report.success) "Orryx 重载成功" else "Orryx ${report.summary()}")
     }
 
     @CommandBody

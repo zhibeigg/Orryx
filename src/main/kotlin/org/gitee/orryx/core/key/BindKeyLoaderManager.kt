@@ -1,13 +1,12 @@
 package org.gitee.orryx.core.key
 
-import org.gitee.orryx.api.Orryx
-import org.gitee.orryx.core.reload.Reload
+import org.gitee.orryx.core.reload.DefinitionLoader
+import org.gitee.orryx.core.reload.RuntimeLoader
 import org.gitee.orryx.utils.ArcartXPlugin
 import org.gitee.orryx.utils.DEFAULT
 import org.gitee.orryx.utils.consoleMessage
 import priv.seventeen.artist.arcartx.api.ArcartXAPI
-import taboolib.common.LifeCycle
-import taboolib.common.platform.Awake
+import taboolib.module.configuration.Configuration
 import taboolib.common.platform.function.warning
 import taboolib.module.configuration.Config
 import taboolib.module.configuration.ConfigFile
@@ -18,21 +17,24 @@ object BindKeyLoaderManager {
     lateinit var keys: ConfigFile
         private set
 
-    private lateinit var bindKeyLoaderMap: Map<String, IBindKey>
-    private lateinit var groupMap: Map<String, IGroup>
+    private val bindKeyLoaderMap get() = RuntimeLoader.current.keys
+    private val groupMap get() = RuntimeLoader.current.groups
 
-    @Reload(1)
-    @Awake(LifeCycle.ENABLE)
-    private fun reload() {
-        keys.reload()
-        bindKeyLoaderMap = keys.getConfigurationSection("Keys")?.getKeys(false)?.associate {
-            it.uppercase() to BindKeyLoader(it.uppercase(), keys.getConfigurationSection("Keys.$it")!!)
-        } ?: emptyMap()
-        groupMap = (Orryx.config.getStringList("Group") + DEFAULT).associateWith { GroupLoader(it) }
-        consoleMessage("&e┣&7Groups loaded &e${groupMap.size} &a√")
-        consoleMessage("&e┣&7BindKeys loaded &e${bindKeyLoaderMap.size} &a√")
-        registerArcartXKeyBinds()
+    internal fun prepare(config: Configuration, loader: DefinitionLoader): Map<String, IBindKey> {
+        val result = linkedMapOf<String, IBindKey>()
+        config.getConfigurationSection("Keys")?.getKeys(false)?.forEach { name ->
+            val key = name.uppercase()
+            loader.read("keys.yml Keys.$name") {
+                require(key !in result) { "按键 $name 重复" }
+                val section = config.getConfigurationSection("Keys.$name") ?: error("无效按键")
+                BindKeyLoader(key, section)
+            }?.let { result[key] = it }
+        }
+        return java.util.Collections.unmodifiableMap(result)
     }
+
+    internal fun groups(config: Configuration): Map<String, IGroup> =
+        java.util.Collections.unmodifiableMap((config.getStringList("Group") + DEFAULT).associateWith(::GroupLoader))
 
     fun registerArcartXKeyBinds() {
         if (ArcartXPlugin.isEnabled) {

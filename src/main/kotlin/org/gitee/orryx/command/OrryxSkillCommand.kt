@@ -110,9 +110,9 @@ object OrryxSkillCommand {
                 suggest { SkillLoaderManager.getSkills().map { it.key } }
                 exec<ProxyCommandSender> {
                     val player = ctx.bukkitPlayer() ?: return@exec
-                    player.getSkill(ctx["skill"]).thenApply {
-                        it?.tryCast(SkillTrigger.Command("/skill tryCast ${ctx["skill"]}"))
-                    }
+                    player.getSkill(ctx["skill"]).thenComposeIfPresent {
+                        it.tryCast(SkillTrigger.Command("/skill tryCast ${ctx["skill"]}"))
+                    }.whenComplete { _, failure -> failure?.printStackTrace() }
                 }
             }
         }

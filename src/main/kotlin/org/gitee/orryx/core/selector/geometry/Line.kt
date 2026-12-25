@@ -29,7 +29,7 @@ object Line: ISelectorGeometry {
 
     override fun getTargets(context: ScriptContext, parameter: StringParser.Entry): List<ITarget<*>> {
         val origin = context.getParameter().origin ?: return emptyList()
-        val location = origin.eyeLocation
+        val location = origin.eyeLocation.clone()
         val long = parameter.read<Double>(0, 10.0)
         val wide = parameter.read<Double>(1, 1.0)
         val high = parameter.read<Double>(2, 2.0)
@@ -55,7 +55,7 @@ object Line: ISelectorGeometry {
 
     override fun aFrameShowLocations(context: ScriptContext, parameter: StringParser.Entry): List<taboolib.common.util.Location> {
         val origin = context.getParameter().origin ?: return emptyList()
-        val location = origin.eyeLocation
+        val location = origin.eyeLocation.clone()
         val long = parameter.read<Double>(0, 10.0)
         val wide = parameter.read<Double>(1, 1.0)
         val high = parameter.read<Double>(2, 2.0)

@@ -3,7 +3,7 @@ package org.gitee.orryx.core.station
 import org.bukkit.Bukkit
 import org.bukkit.event.Cancellable
 import org.gitee.orryx.api.events.register.OrryxTriggerRegisterEvent
-import org.gitee.orryx.core.kether.ScriptManager
+import org.gitee.orryx.module.wiki.ScriptMetadata
 import org.gitee.orryx.core.station.pipe.IPipeTrigger
 import org.gitee.orryx.core.station.pipe.PipeTriggerKey
 import org.gitee.orryx.core.station.stations.IStationTrigger
@@ -43,7 +43,7 @@ object TriggerManager: ClassVisitor(3) {
                     if (instance is ITrigger<*>) {
                         wiki.event(instance.clazz, Cancellable::class.java.isAssignableFrom(instance.clazz))
                     }
-                    ScriptManager.wikiTriggers.add(wiki)
+                    ScriptMetadata.triggers.add(wiki)
                 }
             } catch (_: Throwable){
                 return
@@ -83,8 +83,7 @@ object TriggerManager: ClassVisitor(3) {
         }
     }
 
-    @Awake(LifeCycle.ENABLE)
-    private fun pluginRegister() {
+    internal fun pluginRegister() {
         val event = OrryxTriggerRegisterEvent()
         event.call()
         event.list().forEach {

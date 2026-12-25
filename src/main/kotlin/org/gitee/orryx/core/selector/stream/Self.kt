@@ -26,13 +26,8 @@ object Self: ISelectorStream {
         parameter: StringParser.Entry
     ) {
         if (parameter.reverse) {
-            container.removeIf {
-                if (it is ITargetEntity<*>) {
-                    it.entity.uniqueId == context.bukkitPlayer().uniqueId
-                } else {
-                    false
-                }
-            }
+            val senderId by lazy(LazyThreadSafetyMode.NONE) { context.bukkitPlayer().uniqueId }
+            container.removeIf { it is ITargetEntity<*> && it.entity.uniqueId == senderId }
         } else {
             container.add(context.bukkitPlayer().toTarget())
         }

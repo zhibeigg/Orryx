@@ -1,6 +1,5 @@
 package org.gitee.orryx.module.wiki
 
-import org.gitee.orryx.core.kether.ScriptManager
 import taboolib.common.platform.function.pluginId
 import taboolib.common.platform.function.pluginVersion
 import java.io.File
@@ -8,16 +7,16 @@ import java.io.File
 object MarkdownGenerator {
 
     fun generate(outputFile: File) {
-        val actionGroup = ScriptManager.wikiActions
+        val actionGroup = ScriptMetadata.actions
             .sortedWith(compareBy<Action> { it.group }.thenBy { it.key }.thenBy { it.name })
             .groupBy { it.group }
-        val selectorsGroup = ScriptManager.wikiSelectors
+        val selectorsGroup = ScriptMetadata.selectors
             .sortedWith(compareBy<Selector> { it.type.ordinal }.thenBy { it.keys.firstOrNull() ?: "" })
             .groupBy { it.type }
-        val triggersGroup = ScriptManager.wikiTriggers
+        val triggersGroup = ScriptMetadata.triggers
             .sortedWith(compareBy<Trigger> { it.group.ordinal }.thenBy { it.key })
             .groupBy { it.group }
-        val propertiesGroup = ScriptManager.wikiProperties
+        val propertiesGroup = ScriptMetadata.properties
             .sortedWith(compareBy<Property> { it.group }.thenBy { it.name }.thenBy { it.id })
             .groupBy { it.group }
 
