@@ -176,6 +176,13 @@ for (const action of registry.actions) {
   check(["main", "async", "any", "unknown"].includes(action.execution?.thread), `${action.id} execution thread is invalid`)
   for (const input of action.grammar.inputs) {
     check(registry.types[input.type], `${action.id} input ${input.key} references unknown primary type ${input.type}`)
+    if (Object.hasOwn(input, "options")) {
+      const options = input.options
+      check(Array.isArray(options) && options.length > 0 &&
+        options.every(value => typeof value === "string" && value.length > 0) &&
+        new Set(options).size === options.length,
+        `${action.id} input ${input.key} options must be a non-empty array of unique non-empty strings`)
+    }
     check(Array.isArray(input.acceptedTypes) && input.acceptedTypes.length > 0, `${action.id} input ${input.key} has no acceptedTypes`)
     check(new Set(input.acceptedTypes).size === input.acceptedTypes.length, `${action.id} input ${input.key} repeats acceptedTypes`)
     check(!input.acceptedTypes.includes("any") || input.acceptedTypes.length === 1, `${action.id} input ${input.key} mixes any with precise acceptedTypes`)

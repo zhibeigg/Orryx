@@ -2,6 +2,7 @@ package org.gitee.orryx.module.wiki
 
 internal object KetherRegistryContracts {
 
+    // 已发布的全局 v4 Schema 不可变。input 允许扩展字段，options 在发布校验器中检查。
     val registryV4: String = """
         {
           "${'$'}schema": "https://json-schema.org/draft/2020-12/schema",
@@ -84,7 +85,6 @@ internal object KetherRegistryContracts {
                 "acceptedTypes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string" } },
                 "required": { "type": "boolean" }, "default": {}, "description": { "type": "string" },
                 "keyword": { "type": "string" }, "keywordAlternatives": { "type": "array", "uniqueItems": true, "items": { "type": "string" } },
-                "options": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } },
                 "ketherFillable": { "type": "boolean" }, "rawType": { "type": "string" }, "inputHint": { "type": "string" }
               }
             },

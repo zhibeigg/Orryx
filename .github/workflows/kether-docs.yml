@@ -8,6 +8,7 @@ on:
       - "src/main/kotlin/org/gitee/orryx/core/kether/**"
       - "src/main/resources/lang/**"
       - "scripts/*kether-docs*.mjs"
+      - "scripts/restore-kether-docs.py"
       - "build.gradle.kts"
       - "gradle.properties"
       - ".github/workflows/kether-docs.yml"
@@ -17,13 +18,14 @@ on:
   workflow_dispatch:
     inputs:
       channel:
-        description: "snapshot 可从分支发布；stable 必须从 vA.B.C tag 运行"
+        description: "stable 从版本标签生成，restore-latest 从 master 补发最新正式版的文档附件"
         required: true
         default: snapshot
         type: choice
         options:
           - snapshot
           - stable
+          - restore-latest
 
 permissions:
   contents: read
@@ -47,12 +49,14 @@ jobs:
           fetch-depth: 0
 
       - name: Set up JDK 8 toolchain
+        if: inputs.channel != 'restore-latest'
         uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4
         with:
           java-version: "8"
           distribution: zulu
 
       - name: Set up JDK 21 for Gradle
+        if: inputs.channel != 'restore-latest'
         uses: actions/setup-java@c1e323688fd81a25caa38c78aa6df2d33d3e20d9 # v4
         with:
           java-version: "21"
@@ -62,32 +66,42 @@ jobs:
       - name: Resolve publication metadata
         id: metadata
         shell: bash
+        env:
+          REQUESTED_CHANNEL: ${{ inputs.channel }}
         run: |
           set -euo pipefail
           VERSION=$(node -e "const fs=require('fs'); const text=fs.readFileSync('gradle.properties','utf8'); const match=text.match(/^version\s*=\s*(\S+)\s*$/m); if(!match) process.exit(1); process.stdout.write(match[1])")
+          COMMIT="$GITHUB_SHA"
           CHANNEL=snapshot
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ "$REQUESTED_CHANNEL" == restore-latest ]]; then
+            [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REF" == refs/heads/master ]]
+            [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            COMMIT=$(git rev-parse --verify "refs/tags/v${VERSION}^{commit}")
+            git merge-base --is-ancestor "$COMMIT" HEAD
+            CHANNEL=stable
+          elif [[ "$GITHUB_REF" == refs/tags/v* ]]; then
             CHANNEL=stable
             TAG_VERSION="${GITHUB_REF_NAME#v}"
             if [[ "$TAG_VERSION" != "$VERSION" ]]; then
               echo "Tag version $TAG_VERSION does not match gradle.properties $VERSION" >&2
               exit 1
             fi
-          elif [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.channel }}" == "stable" ]]; then
+          elif [[ "$REQUESTED_CHANNEL" == stable ]]; then
             echo "Stable Kether docs may only be published from a vA.B.C tag" >&2
             exit 1
           fi
-          RELEASE_ID="Orryx@${VERSION}+${GITHUB_SHA}"
+          RELEASE_ID="Orryx@${VERSION}+${COMMIT}"
           echo "channel=$CHANNEL" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "commit=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "commit=$COMMIT" >> "$GITHUB_OUTPUT"
           echo "release-id=$RELEASE_ID" >> "$GITHUB_OUTPUT"
           echo "KETHER_DOCS_CHANNEL=$CHANNEL" >> "$GITHUB_ENV"
-          COMMIT_TIME=$(git show -s --format=%cI "$GITHUB_SHA")
+          COMMIT_TIME=$(git show -s --format=%cI "$COMMIT")
           GENERATED_AT=$(date -u -d "$COMMIT_TIME" +'%Y-%m-%dT%H:%M:%SZ')
           echo "KETHER_DOCS_GENERATED_AT=$GENERATED_AT" >> "$GITHUB_ENV"
 
       - name: Load previous stable schema when available
+        if: inputs.channel != 'restore-latest'
         shell: bash
         run: |
           set -euo pipefail
@@ -101,7 +115,28 @@ jobs:
           fi
 
       - name: Generate immutable Kether documentation bundle
+        if: inputs.channel != 'restore-latest'
         run: ./gradlew --no-daemon generateKetherDocs
+
+      - name: Restore documentation from the latest published tag
+        if: inputs.channel == 'restore-latest'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.metadata.outputs.version }}
+          COMMIT: ${{ steps.metadata.outputs.commit }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ARCHIVE="kether-docs-$VERSION.tar.gz"
+          RELEASE=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest")
+          DIGEST=$(jq -er --arg tag "v$VERSION" --arg file "$ARCHIVE" '
+            select(.tag_name == $tag and .draft == false and .prerelease == false)
+            | .assets[] | select(.name == $file and .state == "uploaded") | .digest' <<< "$RELEASE")
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" --pattern "$ARCHIVE" --dir build
+          echo "${DIGEST#sha256:}  build/$ARCHIVE" | sha256sum --check
+          git fetch origin kether-docs:refs/remotes/origin/kether-docs
+          python3 scripts/restore-kether-docs.py "build/$ARCHIVE" "$VERSION" "$COMMIT" build/generated-docs
 
       - name: Validate contracts, IDs, budgets and checksums
         run: node scripts/validate-kether-docs.mjs build/generated-docs

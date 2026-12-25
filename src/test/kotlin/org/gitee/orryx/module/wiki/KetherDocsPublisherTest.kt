@@ -113,9 +113,25 @@ class KetherDocsPublisherTest {
         )) {
             assertTrue(Json.parseToJsonElement(contract).jsonObject.isNotEmpty())
         }
+    }
+
+    @Test
+    fun `global contracts match the immutable files published on Pages`() {
+        assertEquals(
+            "306440246be78ff832042414c4b23d932d4f3d2fc1a8e61e0d311ae61e2d6d9e",
+            sha256Contract(KetherDocsContracts.channelManifest)
+        )
         assertEquals(
             "60b31dcb79ea5f280788de83d4b5ee6b70f49fd226fde93475f1775e743f8940",
             sha256Contract(KetherDocsContracts.releaseManifest)
+        )
+        assertEquals(
+            "922d8eee672f33b212b68a80c3d52c22ff4eb256adb20c71b1823493e0a4f2b0",
+            sha256Contract(KetherDocsContracts.actionsSchema)
+        )
+        assertEquals(
+            "269facff9ccef4304ead6cb5fe931fb30f83e016a68895922be2baa71575eb31",
+            sha256Contract(KetherRegistryContracts.registryV4)
         )
     }
 

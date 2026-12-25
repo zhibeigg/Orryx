@@ -106,6 +106,18 @@ KETHER_DOCS_PREVIOUS_RELEASE_ID=<上一版 releaseId>
 
 Pages artifact 会替换整站，因此 `kether-docs` 分支负责保存历史发布目录。线上切换发生在 Pages deployment；部署失败不会破坏之前的线上 stable。
 
+## 从最新正式版补发文档
+
+如果 GitHub Release 已发布而 Pages 部署失败，可以从 `master` 运行以下命令，使用正式版自带的文档包恢复发布。此操作不重新构建插件、不推送标签，也不上传 Maven 包。
+
+```bash
+gh workflow run kether-docs.yml --ref master -f channel=restore-latest
+```
+
+工作流要求 `gradle.properties` 中的版本与最新正式版标签一致，标签的提交必须属于当前分支历史。它会校验附件的 SHA-256、版本、提交、文件清单和当前稳定通道，再执行常规合并与线上校验。若稳定通道已经切换到其他后续版本，补发将停止。
+
+全局 `kether/contracts/` 文件发布后必须保持字节一致。Registry v4 的输入允许扩展字段，`options` 由发布校验器检查。补发 `v2.55.132` 时，只有已知的全局 v4 Schema 副本使用历史分支中的原件，版本目录内的文件、校验值和原始发布附件保持不变。
+
 ## 回滚
 
 回滚只移动 `channels/stable.json` 到一个已存在且校验通过的旧 releaseId。不要修改、重建或删除旧 release 目录。
