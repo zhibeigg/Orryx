@@ -1,244 +1,217 @@
 <p align="center">
-  <img src="https://image.mcwar.cn/i/2026/04/22/69e7bc7a1dd16.png" width="360" alt="Orryx 像素风火焰 Logo" />
+  <img src="assets/readme/workflow.svg" width="100%" alt="Orryx · Minecraft RPG 技能插件。扇形横扫命中前方两只怪物，范围外的第三只未被选中。">
 </p>
 
 <p align="center">
-  <strong>Minecraft 技能插件 · YAML 配置 · Kether 脚本 · Kotlin / Java API</strong>
-</p>
-
-<p align="center">
-  <a href="https://github.com/zhibeigg/Orryx/releases"><img src="https://img.shields.io/github/v/release/zhibeigg/Orryx?style=flat-square&amp;label=release&amp;color=527a24" alt="GitHub 最新发行版" /></a>
-  <a href="https://kotlinlang.org/"><img src="https://img.shields.io/badge/Kotlin-2.1.20-59636e?style=flat-square" alt="Kotlin 2.1.20" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-CC0_1.0-59636e?style=flat-square" alt="CC0 1.0 Universal" /></a>
-</p>
-
-<p align="center">
+  <strong><a href="https://github.com/zhibeigg/Orryx/releases">下载</a></strong> ·
   <a href="#快速开始">快速开始</a> ·
-  <a href="https://o0vvjwgpeju.feishu.cn/wiki/Syzzw7aQwixJ4YkXoOAcyYkfnOg">使用指南</a> ·
+  <a href="#战斗示例">战斗示例</a> ·
   <a href="https://zhibeigg.github.io/Orryx/">Kether 文档</a> ·
-  <a href="docs/API.md">开发者 API</a>
+  <a href="docs/API.md">API</a>
 </p>
 
-**Orryx** 面向 Minecraft RPG 服务器的服主、技能作者与插件开发者。用 YAML 定义技能和职业，用 Kether 编排触发条件、目标选择、伤害与特效，再连接服务器已有的属性、怪物和客户端 UI 系统。
-
-## 从脚本到技能
-
-一次冲刺可以由多段范围伤害组成。下面节选自仓库内的 [「裂焱冲击」完整配置](src/main/resources/skills/裂焱冲击-AI生成案例.yml)：每隔 2 tick 检测一次目标，连续执行 5 次，排除自身、盔甲架和队友。
-
-```yaml
-Options:
-  Type: "DIRECT"
-  Name: "裂焱冲击"
-  Variables:
-    DAMAGE: |-
-      calc "20+3*(level-1)"
-Actions: |-
-  for i in range 1 to 5 then {
-    sleep 2
-    damage lazy *DAMAGE false they "@range 2.5 !@self !@type ARMOR_STAND !@team" source "@self" type FIRE
-  }
-```
-
-`!@team` 使用 DungeonPlus 队伍信息，需要启用对应插件；没有队伍系统时可移除此过滤器。
-
-**触发 → 选择目标 → 执行动作 → 呈现反馈**。技能、事件中转站与状态控制器共用 Kether，范围选择器和碰撞系统负责目标判定，粒子、动画和 UI 负责反馈。
-
-<p align="center">
-  <img src="assets/readme/workflow.svg" width="100%" alt="Orryx 空间判定示意：以施法原点选择范围内的目标，通过碰撞体判定命中，排除范围外目标。" />
-</p>
-
-| 你要构建的内容 | Orryx 提供的能力 |
-| --- | --- |
-| 技能与职业成长 | 被动、直接、指向、蓄力、蓄力指向；技能组、等级、技能点、法力与精力 |
-| 有空间感的战斗 | 扇形、环形、射线等选择器；球体、胶囊体、AABB、OBB 与复合碰撞体 |
-| 事件驱动的机制 | Bukkit、Orryx 和第三方事件触发；眩晕、格挡、闪避及技能状态管理 |
-| 与现有服务器联动 | 属性伤害、MythicMobs 技能、DungeonPlus 副本、占位符与虚拟实体 |
-| 多端交互 | Bukkit 原生界面，以及 DragonCore、GermPlugin、ArcartX UI 与动画桥接 |
-
-选择器、动作、触发器和各插件桥接能力见 [功能与集成参考](docs/Features.md)。
+**Orryx** 是 Minecraft RPG 服务器的技能与职业插件。用 YAML 定义技能等级、冷却和消耗，用 Kether 控制谁能施法、打中哪些目标，以及命中后触发什么效果。
 
 ## 快速开始
 
-### 1. 安装插件
+**1. 安装插件**　从 [Releases](https://github.com/zhibeigg/Orryx/releases) 下载 `Orryx-<版本>.jar`，放入服务端的 `plugins/` 目录并重启。带 `-api.jar` 后缀的是开发依赖。插件已集成 TabooLib，默认使用 Bukkit 界面和 SQLite。
 
-1. 从 [Releases](https://github.com/zhibeigg/Orryx/releases) 下载发行包，放入服务器的 `plugins/` 目录。
-2. 重启服务器，等待生成 `plugins/Orryx/` 配置。
-3. 保持默认 **Bukkit UI + SQLite** 即可开始；按需要编辑 `config.yml`。
-
-TabooLib 由插件集成，无需单独安装；客户端引擎、属性插件和 Redis 为按需集成项。运行 Java 版本应满足所选 Minecraft 服务端的要求，第三方插件与客户端 Mod 的版本需另行匹配。
-
-### 2. 运行第一个技能
-
-新建 `plugins/Orryx/skills/hello.yml`：
+**2. 创建技能**　首次启动后，新建 `plugins/Orryx/skills/hello.yml`。
 
 ```yaml
 Options:
-  Type: "DIRECT"
-  Name: "Hello Orryx"
+  Type: DIRECT
+  Name: "初次施法"
 Actions: |-
   tell "Hello Orryx"
 ```
 
-由具有管理权限的玩家在游戏内执行，将 `<玩家名>` 替换为在线玩家的名字：
+**3. 验证施法**　用管理员账号在游戏中执行以下命令，把 `<玩家名>` 换成在线玩家的名字。
 
 ```text
 /or reload
 /or skill cast <玩家名> hello 1 false
 ```
 
-目标玩家应收到 `Hello Orryx`。这里的 `hello` 是配置文件名；`false` 表示直接释放，跳过冷却、法力等条件检查，适合验证脚本。
+玩家收到 **Hello Orryx** 就说明技能已加载并执行。命令中的 `hello` 来自文件名，`1` 是技能等级，`false` 会跳过冷却和法力等检查，适合调试。
 
-### 3. 组合职业与界面
+<details>
+<summary><strong>下一步 · 把技能加入职业，打开技能界面</strong></summary>
 
-参考 [职业模板](src/main/resources/jobs/example.yml)，在 `Options.Skills` 中填入技能文件名，将技能加入职业。仓库自带的 `example` 职业可用于体验默认界面：
+打开 `plugins/Orryx/jobs/example.yml`，参照[职业模板](src/main/resources/jobs/example.yml)在 `Options.Skills` 列表中追加 `- "hello"`。保存后执行以下命令，将测试角色切换到示例职业并打开技能界面。
 
 ```text
+/or reload
 /or job change <玩家名> example
 /or ui openUI <玩家名> <玩家名>
 ```
 
-两个 UI 参数分别是技能所属玩家与查看界面的玩家。更多配置与命令见 [使用指南](https://o0vvjwgpeju.feishu.cn/wiki/Syzzw7aQwixJ4YkXoOAcyYkfnOg)。
-
-<details>
-<summary><strong>配置目录与存储选项</strong></summary>
-
-```text
-plugins/Orryx/
-├── config.yml         # 主配置：数据库、UI、缓存、编辑器
-├── keys.yml           # 按键与组合键
-├── skills/            # 技能
-├── jobs/              # 职业与技能组
-├── stations/          # 事件中转站
-├── controllers/       # 控制器
-├── status/            # 状态
-├── experiences/       # 经验算法
-├── selectors.yml      # 选择器预设
-├── state.yml          # 战斗状态机
-├── ui/                # 各端界面
-├── placeholders/      # 自定义占位符
-└── lang/              # 语言文件
-```
-
-存储支持 SQLite（默认）、MySQL 与 H2；RedisChannel 提供可选的跨服缓存。`bloom.yml`、`buffs.yml`、`npc.yml` 分别配置泛光、Buff 与 NPC。完整默认值见 [资源模板](src/main/resources)。
-
-切换数据库类型、UI 端或跨服缓存后需要重启服务器。
+`openUI` 的两个参数依次是技能所属玩家和查看界面的玩家。技能等级、技能点、法力与精力的配置见[技能与职业](docs/Features.md#技能与职业)。
 
 </details>
 
-## 接入你的服务器
+## 战斗示例
 
-| 集成方向 | 可连接的插件 |
-| --- | --- |
-| 客户端与表现 | DragonCore、GermPlugin、ArcartX、CloudPick |
-| 属性与战斗 | AttributePlus、Nodens、AstraXHero |
-| 怪物与副本 | MythicMobs、DungeonPlus |
-| 虚拟实体 | Adyeshach |
-| 占位符与 HUD | PlaceholderAPI、GDDTitle |
-| 协议与缓存 | PacketEvents、ProtocolLib、RedisChannel |
+### 让横扫只打中前方的怪物
 
-各桥接支持的功能不同，详见 [集成参考](docs/Features.md) 与 [客户端引擎集成](docs/Client-Engine-Integration.md)。配合 OrryxMod，`colliderShow` 可实时显示碰撞线框，协议见 [客户端集成文档](docs/Plugin-Integration.md)。
+要实现首页图中的横扫，把 `hello.yml` 的 `Actions` 替换为以下内容，重载后面向怪物再次施法。示例使用当前源码中的选择器，使用发行版时请先确认该版本支持 `@fan` 和 `@monster`。
 
-### 在线编辑器
-
-在 `config.yml` 中配置 `Editor.License` 后，具有 `Orryx.Command.Editor` 权限的玩家可执行 `/orryx edit`，获取有效期 5 分钟的一次性入口；控制台可执行 `or edit` 获取网址。
-
-License 用于中心身份校验，空值、被禁用或绑定 IP 不匹配时无法连接；License 到期不影响实时编辑器。连接方式与部署要求见 [编辑器文档](docs/Editor.md)。
-
-### Agent SKILL 套件
-
-[Orryx Creation Suite](agent-skills/orryx-creation-suite/README.md) 提供技能、Kether、职业、经验、中转站、状态机、选择器与 UI 的生成和校验流程，支持 Codex、Claude Code 与 Copilot。
-
-```text
-/orryx-ability-authoring-skill 创建一个蓄力技能
-/orryx-workflow-orchestrator-skill 创建完整职业套件
+```yaml
+Actions: >-
+  damage 8 false
+  they "@fan 6 2 100 0 1 @monster"
 ```
 
-安装方式与 Python 依赖见 [套件说明](agent-skills/orryx-creation-suite/README.md#安装)。
+- **范围**　`@fan 6 2 100` 选择前方半径 6 格、高 2 格、开角 100° 的扇形。后面的 `0 1` 表示向前偏移 0 格、向上偏移 1 格。
+- **目标**　`@monster` 只保留 Bukkit 的 Monster 类怪物。图中两只怪物在扇形内，最右侧的一只超出了攻击距离。
+- **伤害**　`damage 8 false` 造成 8 点基础伤害。这里的 `false` 表示使用默认伤害处理，跳过第三方属性计算。
+
+想改成连锁攻击？把引号内的整段选择器换成 `@range 24 @monster @chain 4 6`。技能会在 24 格内逐跳选择最近的怪物，每跳最多 6 格，最多选 4 个不同目标。
+
+### 按攻击形状选择目标
+
+<p align="center">
+  <img src="assets/readme/shapes.svg" width="100%" alt="选区示意。从左到右为十字攻击 @cross、中心留空的环墙 @wallring 和绕竖轴上升的螺旋 @helix。">
+</p>
+
+| 选择器 | 适用场景 |
+| --- | --- |
+| `@cross 5 1 2` | 十字地刺，沿四个方向各延伸 5 格 |
+| `@wallring 5 1 2` | 环形冲击波，外半径 5 格，厚 1 格，中央留空 |
+| `@helix 3 0.4 5 2` | 螺旋攻击，绕半径 3 格的轨道上升 5 格，共 2 圈 |
+
+`@ring` 沿圆周生成落点，`@wallring` 选中环形区域内的生物。曲面碰撞箱由多个基础碰撞体拼合，边缘会有少量偏差。
+
+[选区参数](docs/Combat-Selectors.md) · [组合碰撞箱](docs/Combat-Selectors.md#组合和复用) · [投射物](docs/Combat-Selectors.md#投射物) · [选择器预设](src/main/resources/selectors.yml)
+
+### 从现成技能改起
+
+| 玩法 | 可以参考的配置 |
+| --- | --- |
+| 冲刺途中多次造成伤害 | [裂焱冲击](src/main/resources/skills/裂焱冲击-AI生成案例.yml) 每隔 2 刻重新选取目标，共检测 5 次 |
+| 受击后延迟恢复护盾 | [无畏护盾](src/main/resources/skills/无畏护盾-AI生成案例.yml) 配合事件中转站处理[初始化](src/main/resources/stations/无畏护盾初始化-AI生成案例.yml)、[受击](src/main/resources/stations/无畏护盾受击-AI生成案例.yml)和[恢复](src/main/resources/stations/无畏护盾恢复-AI生成案例.yml) |
+| 在指定位置牵引敌人 | [无尽深渊](src/main/resources/skills/无尽深渊-AI生成案例.yml) 结合指向施法、持续牵引和范围伤害 |
+
+完整案例会用到可选插件。例如 `!@team` 需要 DungeonPlus，`entity ady` 需要 Adyeshach。复制前请核对[插件集成](docs/Features.md)和[客户端要求](docs/Plugin-Integration.md)。
+
+## 接入你的服务器
+
+| 需求 | 配置与文档 |
+| --- | --- |
+| 职业成长 | [职业](src/main/resources/jobs) · [经验算法](src/main/resources/experiences) · [按键绑定](src/main/resources/keys.yml) |
+| 战斗事件 | [中转站](src/main/resources/stations) · [战斗状态](src/main/resources/state.yml) · [控制器](src/main/resources/controllers) |
+| 属性伤害 | [AttributePlus、Nodens、AstraXHero](docs/Features.md#属性系统) |
+| 怪物副本 | [MythicMobs、DungeonPlus、Adyeshach](docs/Features.md#怪物副本与虚拟实体) |
+| 界面动画 | [DragonCore、GermPlugin、ArcartX、CloudPick](docs/Client-Engine-Integration.md) · [UI 模板](src/main/resources/ui) |
+| 碰撞调试 | 在 Minecraft 1.12.2 客户端安装 [OrryxMod](docs/Plugin-Integration.md) 后，用 `colliderShow` 查看碰撞线框 |
+| 数据存储 | [SQLite、MySQL、H2 与 RedisChannel](docs/Features.md#存储与缓存) |
+
+<details>
+<summary><strong>配置目录、可选插件与重载</strong></summary>
+
+在 `plugins/Orryx/` 下编辑配置。默认值见 [config.yml](src/main/resources/config.yml)，完整目录见[资源模板](src/main/resources)。
+
+- `skills/`、`jobs/`、`experiences/` 定义技能、职业和升级曲线。
+- `stations/`、`controllers/`、`status/` 定义事件响应和状态变化。
+- `selectors.yml` 保存可复用选区，`keys.yml` 配置按键组合，`ui/` 存放界面。
+- `placeholders/` 和 `lang/` 管理占位符与语言文本。`bloom.yml`、`buffs.yml`、`npc.yml` 分别配置泛光、Buff 与 NPC。
+
+改完技能后执行 `/or reload`。若重载失败，请按提示检查文件名和脚本，详见[重载与故障排查](docs/Runtime-Optimization.md)。切换数据库、UI 引擎或跨服缓存模式后需要重启。
+
+占位符、HUD 与协议支持见 [PlaceholderAPI、GDDTitle、PacketEvents 和 ProtocolLib 集成说明](docs/Features.md#数据包与其他集成)。
+
+</details>
+
+<details>
+<summary><strong>在线编辑器与 AI 辅助创作</strong></summary>
+
+在 `config.yml` 设置 `Editor.License` 后，拥有 `Orryx.Command.Editor` 权限的玩家可执行 `/orryx edit`。控制台执行 `or edit` 会输出完整网址。入口仅可使用一次，5 分钟内有效，请勿转发。身份校验和连接要求见[在线编辑器文档](docs/Editor.md)。
+
+[Orryx Creation Suite](agent-skills/orryx-creation-suite/README.md) 支持在 Codex、Claude Code 和 Copilot 中生成并校验技能、职业、中转站、状态机和 UI。按[安装说明](agent-skills/orryx-creation-suite/README.md#安装)配置后，可在对应 AI 工具中输入以下指令。
+
+```text
+/orryx-ability-authoring-skill 写蓄力技能
+/orryx-workflow-orchestrator-skill 建职业
+```
+
+</details>
 
 ## 开发与构建
 
-### 调用 API
-
-```kotlin
-repositories {
-    maven("https://maven.mcwar.cn/releases")
-}
-
-val orryxVersion: String by project
-
-dependencies {
-    compileOnly("org.gitee.orryx:orryx:$orryxVersion:api")
-}
-```
-
-在使用方的 `gradle.properties` 中设置 `orryxVersion`，选择与服务器一致的 [已发布 Maven 版本](https://maven.mcwar.cn/releases/org/gitee/orryx/orryx/maven-metadata.xml)。源码版本可能尚未发布，必要时可按下文生成 API 包。
-
-通过 `Orryx.api()` 获取技能、职业、档案、按键和重载等接口：
+通过 [Kotlin / Java API](docs/API.md) 访问技能、职业、档案和事件。正常施法使用 `tryCastSkill`，它会检查玩家是否拥有技能、冷却是否结束、资源是否充足。
 
 ```kotlin
 import org.gitee.orryx.api.Orryx
 
-// 走完整条件检查，尝试释放玩家拥有的技能
-Orryx.api().skillAPI.tryCastSkill(player, "hello")
-
-// 直接执行指定等级的技能，跳过冷却、法力等检查
-Orryx.api().skillAPI.castSkill(player, "hello", 1)
+val skills = Orryx.api().skillAPI
+skills.tryCastSkill(player, "hello")
 ```
 
-公开接口与事件用法见 [API 文档](docs/API.md)。
+玩家未获得技能时，返回的 Future 会以空结果完成。调试时可用 `skills.castSkill(player, "hello", 1)` 直接释放指定等级的技能，跳过冷却和法力等检查。
 
-### 从源码构建
+<details>
+<summary><strong>Gradle Kotlin DSL 依赖</strong></summary>
 
-与 CI 一致，使用 **JDK 21 运行 Gradle，并提供 JDK 8 编译工具链**。构建检查还需要 Python 3.10+，Windows 应可执行 `py -3`，其他系统应可执行 `python3`。项目依赖包含 `libs/` 下的本地 JAR。
+在使用方的 `gradle.properties` 中设置 `orryxVersion`，选择与服务器匹配的[已发布版本](https://maven.mcwar.cn/releases/org/gitee/orryx/orryx/maven-metadata.xml)。在 `build.gradle.kts` 中添加以下配置。
+
+```kotlin
+repositories {
+    maven(
+        "https://maven.mcwar.cn/releases"
+    )
+}
+
+val orryxVersion: String by project
+val orryx = "org.gitee.orryx:orryx"
+
+dependencies {
+    compileOnly(
+        "$orryx:$orryxVersion:api"
+    )
+}
+```
+
+</details>
+
+<details>
+<summary><strong>构建插件、API 包和文档</strong></summary>
+
+与 [CI](.github/workflows/build.yml) 一致，使用 JDK 21 运行 Gradle，并提供 JDK 8 编译工具链。项目使用 [Kotlin](https://kotlinlang.org/) 2.1.20 和 [libs/](libs) 中的本地依赖。构建检查需要 Python 3.10+，Windows 使用 `py -3`，其他系统使用 `python3`。
 
 ```bash
-# 构建发行包，输出到本仓库 build 目录
+# 构建发行包到 build/
 ./gradlew build -Pbuild=./build
 
 # 生成 API 包
-./gradlew taboolibBuildApi -PDeleteCode -Pbuild=./build
+./gradlew taboolibBuildApi \
+    -PDeleteCode -Pbuild=./build
 
 # 生成 API 文档
 ./gradlew dokkaHtml
 
-# 启动临时 Paper 并生成 Kether 文档
-./gradlew generateKetherDocs
+# 用临时 Paper 1.21.1 校验 Kether 文档
+./gradlew validateKetherDocs
 ```
 
-Windows PowerShell 使用 `./gradlew.bat`。文档生成会启动 Paper 1.21.1，发布与校验方式见 [Kether 文档发布协议](docs/Kether-Docs-Publishing.md)。
+在 Windows PowerShell 中将 `./gradlew` 换为 `.\gradlew.bat`，移除行尾的 `\` 并将两行合为一行。仅生成 Kether 文档可用 `./gradlew generateKetherDocs`。发布流程见 [Kether 文档发布协议](docs/Kether-Docs-Publishing.md)。
 
-<details>
-<summary><strong>源码导航与版本规则</strong></summary>
+源码入口 · [API 与事件](src/main/kotlin/org/gitee/orryx/api) · [核心逻辑](src/main/kotlin/org/gitee/orryx/core) · [功能模块](src/main/kotlin/org/gitee/orryx/module) · [插件桥接](src/main/kotlin/org/gitee/orryx/compat)
 
-| 路径 | 内容 |
-| --- | --- |
-| [`src/main/kotlin/org/gitee/orryx/api`](src/main/kotlin/org/gitee/orryx/api) | 公开接口、事件与碰撞系统 |
-| [`src/main/kotlin/org/gitee/orryx/core`](src/main/kotlin/org/gitee/orryx/core) | 技能、职业、Kether、选择器与中转站 |
-| [`src/main/kotlin/org/gitee/orryx/module`](src/main/kotlin/org/gitee/orryx/module) | UI、状态、编辑器与文档生成 |
-| [`src/main/kotlin/org/gitee/orryx/compat`](src/main/kotlin/org/gitee/orryx/compat) | 第三方插件桥接 |
-| [`src/main/resources`](src/main/resources) | 默认配置与 UI 模板 |
-| [`docs`](docs) | API、协议与集成文档 |
-
-版本格式为 `A.B.C`：`A` 表示不兼容的 API 变动，`B` 表示功能更新，`C` 表示修复。
+版本号 `A.B.C` 的三个数字依次表示不兼容的 API 变动、功能更新和修复。
 
 </details>
 
 ## 文档导航
 
-| 你想了解 | 从这里开始 |
-| --- | --- |
-| 安装、配置与技能编写 | [飞书 Wiki](https://o0vvjwgpeju.feishu.cn/wiki/Syzzw7aQwixJ4YkXoOAcyYkfnOg) · [功能参考](docs/Features.md) |
-| Kether 语法与动作 | [在线文档](https://zhibeigg.github.io/Orryx/) · [最新 Markdown](https://zhibeigg.github.io/Orryx/kether/latest.md) |
-| 编辑器与文档工具接入 | [Registry v4](https://zhibeigg.github.io/Orryx/kether/kether-registry.json) · [Schema v3](https://zhibeigg.github.io/Orryx/kether/actions-schema.json) · [Manifest](https://zhibeigg.github.io/Orryx/kether/manifest.json) |
-| 插件开发与实体操作 | [API](docs/API.md) · [实体字段](docs/EntityField.md) |
-| 客户端协议与 UI | [OrryxMod 协议](docs/Plugin-Integration.md) · [客户端引擎](docs/Client-Engine-Integration.md) |
-| AI 辅助阅读源码 | [DeepWiki](https://deepwiki.com/zhibeigg/Orryx) · [ZRead](https://zread.ai/zhibeigg/Orryx) |
+- **服主与技能作者**　[使用指南](https://o0vvjwgpeju.feishu.cn/wiki/Syzzw7aQwixJ4YkXoOAcyYkfnOg) · [功能参考](docs/Features.md) · [Kether 在线文档](https://zhibeigg.github.io/Orryx/) · [Markdown 版](https://zhibeigg.github.io/Orryx/kether/latest.md)
+- **插件开发者**　[API 文档](docs/API.md) · [实体字段](docs/EntityField.md) · [客户端协议](docs/Plugin-Integration.md) · [DeepWiki](https://deepwiki.com/zhibeigg/Orryx) · [ZRead](https://zread.ai/zhibeigg/Orryx)
+- **工具开发者**　[Registry v4](https://zhibeigg.github.io/Orryx/kether/kether-registry.json) · [Schema v3](https://zhibeigg.github.io/Orryx/kether/actions-schema.json) · [Manifest](https://zhibeigg.github.io/Orryx/kether/manifest.json)
 
 ## 特别鸣谢
 
-<a href="https://www.poke2api.com"><img src="docs/assets/pokeapi-promo.png" width="200" alt="Poke API 开发者平台" /></a>
+<a href="https://www.poke2api.com"><img src="docs/assets/pokeapi-promo.png" width="200" alt="Poke API 开发者平台"></a>
 
-感谢 [Poke API](https://www.poke2api.com) 对本项目的支持。Poke API 提供 AI API 中继服务，支持 Claude、GPT 及 Claude Code、Codex、Gemini 等模型与开发工具生态。
+感谢 [Poke API](https://www.poke2api.com) 对 Orryx 的支持。Poke API 提供 AI API 中继服务，支持 Claude、GPT、Claude Code、Codex 和 Gemini 等模型与开发工具。
 
 <details>
 <summary>使用统计</summary>
