@@ -10,6 +10,8 @@ Group:
 # ！修改后需要重启
 # 多服同步缓存：redis/broker/disable
 CacheManager: "disable"
+# broker 依赖 RedisChannel 和共享数据库。同一组服务器使用同一专用频道
+BrokerChannel: "orryx:cache:invalidate:v1"
 # 本服玩家数据缓存。容量与访问过期时间均支持热重载
 MemoryCache:
   Profile:

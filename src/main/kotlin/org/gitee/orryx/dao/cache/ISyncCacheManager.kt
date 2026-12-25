@@ -1,6 +1,11 @@
 package org.gitee.orryx.dao.cache
 
 import com.gitee.redischannel.api.events.ClientStartEvent
+import com.gitee.redischannel.api.events.ClientStopEvent
+import org.gitee.orryx.compat.CompatGuard
+import org.gitee.orryx.utils.RedisChannelPlugin
+import org.gitee.orryx.utils.runOnMainThread
+import taboolib.common.platform.function.warning
 import org.gitee.orryx.api.Orryx
 import org.gitee.orryx.core.reload.Reload
 import org.gitee.orryx.dao.pojo.PlayerJobPO
@@ -38,34 +43,60 @@ interface ISyncCacheManager {
         @Ghost
         @SubscribeEvent
         private fun loadCache(e: ClientStartEvent) {
-            when(lazy) {
+            connect(e.cluster)
+        }
+
+        @Ghost
+        @SubscribeEvent
+        private fun stopCache(@Suppress("UNUSED_PARAMETER") e: ClientStopEvent) {
+            if (lazy == "DISABLE" || !::INSTANCE.isInitialized) return
+            val previous = INSTANCE
+            INSTANCE = DisableManager()
+            previous.closeAsync().whenComplete { _, error -> error?.printStackTrace() }
+        }
+
+        private fun connect(cluster: Boolean) {
+            when (lazy) {
                 "REDIS" -> {
-                    consoleMessage(("&e┣&7已选择 Redis 缓存 &a√").colored())
-                    INSTANCE = if (e.cluster) ClusterRedisManager() else RedisManager()
+                    INSTANCE = if (cluster) ClusterRedisManager() else RedisManager()
+                    consoleMessage("&e┣&7已选择 Redis 缓存 &a√".colored())
                 }
-                "BROKER" -> {}
-                "DISABLE" -> {}
-                else -> error("未知的缓存数据库类型: $lazy")
+                "BROKER" -> {
+                    if (::INSTANCE.isInitialized && INSTANCE is BrokerManager) return
+                    val channel = Orryx.config.getString("BrokerChannel")?.trim()?.takeIf { it.isNotEmpty() }
+                        ?: "orryx:cache:invalidate:v1"
+                    val broker = RedisInvalidationBroker(channel, cluster)
+                    val manager = BrokerManager(broker)
+                    INSTANCE = manager
+                    broker.subscribe().whenComplete { _, failure ->
+                        runOnMainThread {
+                            if (INSTANCE !== manager) return@runOnMainThread
+                            if (failure == null) {
+                                consoleMessage("&e┣&7已订阅 Broker 缓存失效通知 &a√".colored())
+                            } else {
+                                INSTANCE = DisableManager()
+                                manager.closeAsync().whenComplete { _, error -> error?.printStackTrace() }
+                                warning("Broker 订阅失败，已回退到本地缓存 ${failure.message}")
+                            }
+                        }
+                    }
+                }
             }
         }
 
         @Awake(LifeCycle.ENABLE)
         private fun enable() {
-            when(lazy) {
-                "REDIS" -> {
-                    // 兜底：在 Redis 客户端就绪前使用本地存储，避免 INSTANCE 未初始化导致异常
-                    INSTANCE = DisableManager()
-                    consoleMessage(("&e┣&7Redis 客户端未就绪，临时使用本地缓存 &6*").colored())
+            if (::INSTANCE.isInitialized && INSTANCE !is DisableManager) return
+            INSTANCE = DisableManager()
+            when (lazy) {
+                "REDIS", "BROKER" -> {
+                    val cluster = if (RedisChannelPlugin.isEnabled) {
+                        CompatGuard.linkageFallback("RedisChannel", { null }) { runningRedisClusterMode() }
+                    } else null
+                    if (cluster != null) connect(cluster)
+                    else consoleMessage("&e┣&7RedisChannel 未就绪，临时使用本地缓存 &6*".colored())
                 }
-                "BROKER" -> {
-                    consoleMessage(("&e┣&7已选择 BROKE 通道缓存 &a√").colored())
-                    error("暂不支持")
-                    //BrokerManager()
-                }
-                "DISABLE" -> {
-                    consoleMessage(("&e┣&7已关闭跨服同步缓存 &a√").colored())
-                    INSTANCE = DisableManager()
-                }
+                "DISABLE" -> consoleMessage("&e┣&7已关闭跨服同步缓存 &a√".colored())
                 else -> error("未知的缓存数据库类型: $lazy")
             }
         }

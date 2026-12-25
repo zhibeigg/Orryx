@@ -217,10 +217,13 @@ OrryxMod 是 Minecraft 1.12.2 客户端模组，提供瞄准、视觉效果与�
 | MySQL | 可配置的持久存储 |
 | H2 | 嵌入式持久存储 |
 | Redis | 可选跨服缓存 |
+| Broker | 共享数据库的跨服内存缓存失效通知 |
 
 Redis 缓存要求 RedisChannel 2.15.14+ API v2，支持单节点和集群模式，缓存玩家档案、职业、技能与按键设置。缓存未命中时异步回源 Storage，过期时间为 6 至 12 小时。玩家写入按 UUID 串行、同键合并，并按数据库、Redis、本地缓存的顺序发布。
 
 `CacheManager` 默认为 `disable`。本服内存缓存的容量和访问过期时间通过 `MemoryCache` 配置，支持热重载。数据库与跨服缓存模式切换需要重启，配置见 [默认 config.yml](../src/main/resources/config.yml)。
+
+使用 `CacheManager: "broker"` 时，各服须共用数据库、RedisChannel 2.15.14+ 和专用的 `BrokerChannel` 频道。数据库提交成功后，Orryx 用 Redis Pub/Sub 发送实例 UUID 与玩家 UUID。其他服清理该玩家的档案、职业、技能和按键缓存，下次读取时从数据库加载。客户端未就绪时回退到本地缓存。Pub/Sub 在断线期间会漏收消息，无法保证强一致性。不同数据库请使用不同频道，切换频道后重启。
 
 ## 在线编辑器
 
