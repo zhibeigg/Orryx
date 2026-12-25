@@ -1,0 +1,12 @@
+{
+    "formatVersion": 1,
+    "algorithm": "SHA-256",
+    "files": {
+        "kether-registry.json": "8d8e538597243760d1b36a76e4cf64951c6f86af4e65d8d182f72ebce00885a1",
+        "kether-registry.schema.json": "75cf4c69d2a1772707f4f2652c7361ca57a9efa1508f7defc6a1c3ca51956585",
+        "actions-schema.json": "aff3412f7542bd9db697fcaf22533a50592f978d99a06aa096745a998b6ed27a",
+        "actions-schema.schema.json": "922d8eee672f33b212b68a80c3d52c22ff4eb256adb20c71b1823493e0a4f2b0",
+        "docs.md": "e5d5e23069fd94726e78a95cba567fb789e24c168207d7883a828556e90c904a",
+        "changes.json": "bcd63ce7bf7924a523ea3e0f81695d7dcf3fa13f4d8bc4bade5e1498cf9fb368"
+    }
+}

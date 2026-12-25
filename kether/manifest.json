@@ -1,26 +1,26 @@
 {
     "pluginId": "Orryx",
-    "pluginVersion": "2.54.130",
-    "version": "2.54.130",
+    "pluginVersion": "2.55.132",
+    "version": "2.55.132",
     "schemaVersion": 3,
     "registryVersion": 4,
-    "generatedAt": "2026-07-15T20:30:32Z",
-    "commit": "31996f8244b16cd4629971c4bea417702184d49b",
+    "generatedAt": "2026-12-25T19:31:19Z",
+    "commit": "55573973d5454248eb6141a52c09685484ea32e9",
     "latest": "https://zhibeigg.github.io/Orryx/kether/latest.md",
-    "versioned": "https://zhibeigg.github.io/Orryx/kether/versions/2.54.130.md",
+    "versioned": "https://zhibeigg.github.io/Orryx/kether/versions/2.55.132.md",
     "registry": "https://zhibeigg.github.io/Orryx/kether/kether-registry.json",
     "schema": "https://zhibeigg.github.io/Orryx/kether/actions-schema.json",
     "stableChannel": "https://zhibeigg.github.io/Orryx/kether/channels/stable.json",
     "snapshotChannel": "https://zhibeigg.github.io/Orryx/kether/channels/snapshot.json",
     "counts": {
-        "actions": 436,
-        "selectors": 36,
+        "actions": 452,
+        "selectors": 79,
         "triggers": 99,
         "properties": 31
     },
     "files": {
         "markdown": "./latest.md",
-        "versionedMarkdown": "./versions/2.54.130.md",
+        "versionedMarkdown": "./versions/2.55.132.md",
         "ketherRegistry": "./kether-registry.json",
         "actionsSchema": "./actions-schema.json"
     }

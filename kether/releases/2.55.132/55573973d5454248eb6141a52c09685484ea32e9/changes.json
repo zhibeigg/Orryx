@@ -1,0 +1,119 @@
+{
+    "formatVersion": 1,
+    "fromReleaseId": "Orryx@2.54.130+31996f8244b16cd4629971c4bea417702184d49b",
+    "toReleaseId": "Orryx@2.55.132+55573973d5454248eb6141a52c09685484ea32e9",
+    "breaking": true,
+    "summary": {
+        "actionsAdded": 19,
+        "actionsRemoved": 3,
+        "actionsChanged": 10,
+        "selectorsChanged": 47,
+        "triggersChanged": 0,
+        "propertiesChanged": 0
+    },
+    "actions": {
+        "added": [
+            "orryx.action.entity.none.456cdf0c1409",
+            "orryx.action.hitbox.arc.ae9d57ddeef7",
+            "orryx.action.hitbox.beam.07d61d55d1a1",
+            "orryx.action.hitbox.box.25e0a6055111",
+            "orryx.action.hitbox.clear.4f65ca2f65a7",
+            "orryx.action.hitbox.cone.395127191a15",
+            "orryx.action.hitbox.cross.aeb4e99c87be",
+            "orryx.action.hitbox.cylinder.053939a6c5bc",
+            "orryx.action.hitbox.frustum.f2b039c0d014",
+            "orryx.action.hitbox.get.af25a4b5a63d",
+            "orryx.action.hitbox.helix.418024f7912c",
+            "orryx.action.hitbox.ray.3def7282121b",
+            "orryx.action.hitbox.remove.466d27fded9f",
+            "orryx.action.hitbox.ring.202703db2711",
+            "orryx.action.hitbox.sector.bfa8be33423f",
+            "orryx.action.hitbox.stair.58f0355c0305",
+            "orryx.action.hitbox.targets.4a4d136f7984",
+            "orryx.action.hitbox.test.b5606906c632",
+            "orryx.action.projectile.none.bcb6793a8a7c"
+        ],
+        "removed": [
+            "orryx.action.hitbox.ray.3779521039e0",
+            "orryx.action.hitbox.remove.93942f980cfe",
+            "orryx.action.projectile.none.6149e5ca5de9"
+        ],
+        "changed": [
+            "kether.action.itemstack.df4de9237a79",
+            "kether.action.material.ea623430fd82",
+            "kether.action.sound.31d5a2861b4a",
+            "kether.action.stopsound.76ce0ea6650a",
+            "orryx.action.draw.blockdata.bb6f12f89009",
+            "orryx.action.draw.itemdata.37ced26e6c6b",
+            "orryx.action.entity.ady.baab06fb86a9",
+            "orryx.action.entity.spawn.b425871105cb",
+            "orryx.action.potion.remove.06382e11a3f5",
+            "orryx.action.potion.set.b6c186d7276d"
+        ]
+    },
+    "selectors": {
+        "added": [
+            "orryx.selector.ally.0de1cafe361b",
+            "orryx.selector.amount.5e8ef1c10fd9",
+            "orryx.selector.animal.df4f6876aae5",
+            "orryx.selector.arc.bea4f25a681f",
+            "orryx.selector.beam.157c4e6c05b8",
+            "orryx.selector.behind.13657afb9c82",
+            "orryx.selector.blocking.12a871ab9d76",
+            "orryx.selector.box.0050a861a6b8",
+            "orryx.selector.burning.760fce4085e1",
+            "orryx.selector.chain.881a5138e5db",
+            "orryx.selector.conehit.92f7937655dc",
+            "orryx.selector.cross.d4279119ef35",
+            "orryx.selector.elevation.c267734cc7c5",
+            "orryx.selector.enemy.eb0bf98cd90b",
+            "orryx.selector.fan.e0a0cb5bb004",
+            "orryx.selector.fanpoints.d70604be587c",
+            "orryx.selector.flying.e54ac35b75ec",
+            "orryx.selector.front.ae0f50404eac",
+            "orryx.selector.frustumhit.2fbf44f256b9",
+            "orryx.selector.gamemode.a0840964f910",
+            "orryx.selector.grid.2c5e2e427cb5",
+            "orryx.selector.grounded.824aaaf9af4d",
+            "orryx.selector.helix.645c237efd00",
+            "orryx.selector.hitbox.7328bfcbef63",
+            "orryx.selector.injured.752fd9124d64",
+            "orryx.selector.inside.8b14d7bdd937",
+            "orryx.selector.living.fb5353487d80",
+            "orryx.selector.mob.9598ee8d3fed",
+            "orryx.selector.monster.cb11820d15b3",
+            "orryx.selector.name.368675d7bba7",
+            "orryx.selector.path.3d4c111be2e2",
+            "orryx.selector.permission.973ab5afce5f",
+            "orryx.selector.pillar.e3a4f1b5eece",
+            "orryx.selector.player.ef089c38b703",
+            "orryx.selector.potion.8fdfb085281f",
+            "orryx.selector.riding.f3cba60c639e",
+            "orryx.selector.sneaking.2dcd7b2a963b",
+            "orryx.selector.spherepoints.52e8a5d1365d",
+            "orryx.selector.spiral.f1fe405a32b8",
+            "orryx.selector.sprinting.73e26cae216b",
+            "orryx.selector.stair.f66fc056cfe1",
+            "orryx.selector.tag.88388974f012",
+            "orryx.selector.vulnerable.95a8b9bdeb8a",
+            "orryx.selector.wallring.f5bdd1182bf7"
+        ],
+        "removed": [
+            "orryx.selector.amount.901e2936b865"
+        ],
+        "changed": [
+            "orryx.selector.frustum.19b68650fa5f",
+            "orryx.selector.sec.46d56eb90490"
+        ]
+    },
+    "triggers": {
+        "added": [],
+        "removed": [],
+        "changed": []
+    },
+    "properties": {
+        "added": [],
+        "removed": [],
+        "changed": []
+    }
+}

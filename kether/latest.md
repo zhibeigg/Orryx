@@ -1,4 +1,4 @@
-# Orryx-2.54.130 脚本语句文档（自生成）
+# Orryx-2.55.132 脚本语句文档（自生成）
 
 更多原生Kether语句请查看 https://kether.tabooproject.org/list.html
 
@@ -1751,6 +1751,26 @@ dragon papi send a,b,c they "@self"
 
 > 生成原版实体，脚本运行时间必须大于实体存在时间，若提前停止将会直接回收实体
 
+### 生成虚拟实体（私有语句）
+
+> `entity none *timeout [LONG(0)] *they [CONTAINER(@self)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| none | SYMBOL | false | 虚拟实体标识符 |
+| timeout | LONG | true | 存活刻数，0 表示随脚本回收 |
+| they | CONTAINER | true | 实体生成位置 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| CONTAINER | 虚拟实体列表 |
+
+> 为每个位置生成一个可移动的虚拟目标，脚本结束时自动回收
+
+```yaml
+entity none timeout 40 they "@self"
+```
+
 ### 移除实体（私有语句）
 
 > `entity remove/destroy *they <CONTAINER>`
@@ -2353,6 +2373,124 @@ set &a[key] to 极品
 
 > 创建OBB碰撞箱
 
+### 创建三轴定向盒（公有语句）
+
+> `hitbox box <DOUBLE> <DOUBLE> <DOUBLE> *they [CONTAINER(@self)] *offset [VECTOR(0,0,0)] *rotate [QUATERNION(null)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| box | SYMBOL | false | 形状 |
+| 无 | DOUBLE | false | 宽 |
+| 无 | DOUBLE | false | 高 |
+| 无 | DOUBLE | false | 深 |
+| they | CONTAINER | true | 绑定目标 |
+| offset | VECTOR | true | 局部偏移 |
+| rotate | QUATERNION | true | 局部旋转 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 碰撞箱 |
+
+> 创建三轴定向盒，局部坐标 +Z 为前方，曲面由子碰撞箱拼合
+
+```yaml
+hitbox box 3 2 5
+```
+
+### 创建前向圆台（公有语句）
+
+> `hitbox frustum <DOUBLE> <DOUBLE> <DOUBLE> *they [CONTAINER(@self)] *offset [VECTOR(0,0,0)] *rotate [QUATERNION(null)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| frustum | SYMBOL | false | 形状 |
+| 无 | DOUBLE | false | 起点半径 |
+| 无 | DOUBLE | false | 终点半径 |
+| 无 | DOUBLE | false | 长度 |
+| they | CONTAINER | true | 绑定目标 |
+| offset | VECTOR | true | 局部偏移 |
+| rotate | QUATERNION | true | 局部旋转 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 碰撞箱 |
+
+> 创建前向圆台，局部坐标 +Z 为前方，曲面由子碰撞箱拼合
+
+```yaml
+hitbox frustum 1 4 8
+```
+
+### 创建前向圆锥（公有语句）
+
+> `hitbox cone <DOUBLE> <DOUBLE> *they [CONTAINER(@self)] *offset [VECTOR(0,0,0)] *rotate [QUATERNION(null)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| cone | SYMBOL | false | 形状 |
+| 无 | DOUBLE | false | 底半径 |
+| 无 | DOUBLE | false | 长度 |
+| they | CONTAINER | true | 绑定目标 |
+| offset | VECTOR | true | 局部偏移 |
+| rotate | QUATERNION | true | 局部旋转 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 碰撞箱 |
+
+> 创建前向圆锥，局部坐标 +Z 为前方，曲面由子碰撞箱拼合
+
+```yaml
+hitbox cone 3 8
+```
+
+### 创建前向胶囊射束（公有语句）
+
+> `hitbox beam <DOUBLE> <DOUBLE> *they [CONTAINER(@self)] *offset [VECTOR(0,0,0)] *rotate [QUATERNION(null)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| beam | SYMBOL | false | 形状 |
+| 无 | DOUBLE | false | 半径 |
+| 无 | DOUBLE | false | 长度 |
+| they | CONTAINER | true | 绑定目标 |
+| offset | VECTOR | true | 局部偏移 |
+| rotate | QUATERNION | true | 局部旋转 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 碰撞箱 |
+
+> 创建前向胶囊射束，局部坐标 +Z 为前方，曲面由子碰撞箱拼合
+
+```yaml
+hitbox beam 0.4 8
+```
+
+### 创建十字攻击区（公有语句）
+
+> `hitbox cross <DOUBLE> <DOUBLE> <DOUBLE> *they [CONTAINER(@self)] *offset [VECTOR(0,0,0)] *rotate [QUATERNION(null)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| cross | SYMBOL | false | 形状 |
+| 无 | DOUBLE | false | 臂长 |
+| 无 | DOUBLE | false | 宽 |
+| 无 | DOUBLE | false | 高 |
+| they | CONTAINER | true | 绑定目标 |
+| offset | VECTOR | true | 局部偏移 |
+| rotate | QUATERNION | true | 局部旋转 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 碰撞箱 |
+
+> 创建十字攻击区，局部坐标 +Z 为前方，曲面由子碰撞箱拼合
+
+```yaml
+hitbox cross 5 1 2
+```
+
 ### 创建复合体碰撞箱（公有语句）
 
 > `hitbox composite *they [CONTAINER(@self)] *offset [VECTOR(null)] *rotate [QUATERNION(null)]`
@@ -2372,13 +2510,13 @@ set &a[key] to 极品
 
 ### 创建射线碰撞箱（公有语句）
 
-> `hitbox ray <DOUBLE> <VECTOR> *they [CONTAINER(@self)] *offset [VECTOR(null)]`
+> `hitbox ray <DOUBLE> *direction <VECTOR> *they [CONTAINER(@self)] *offset [VECTOR(null)]`
 
 | 先导词 | 类型 | 可选 | 描述 |
 |--------|------|------|------|
 | ray | SYMBOL | false | 射线标识符 |
 | 无 | DOUBLE | false | 长度 |
-| 无 | VECTOR | false | 方向向量 |
+| direction | VECTOR | false | 方向向量 |
 | they | CONTAINER | true | 绑定的目标 |
 | offset | VECTOR | true | 偏移 |
 
@@ -2387,6 +2525,79 @@ set &a[key] to 极品
 | HITBOX | 创建的碰撞箱 |
 
 > 创建射线碰撞箱
+
+### 创建弧形斩击（公有语句）
+
+> `hitbox arc <DOUBLE> <DOUBLE> <DOUBLE> <DOUBLE> *they [CONTAINER(@self)] *offset [VECTOR(0,0,0)] *rotate [QUATERNION(null)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| arc | SYMBOL | false | 形状 |
+| 无 | DOUBLE | false | 外半径 |
+| 无 | DOUBLE | false | 厚度 |
+| 无 | DOUBLE | false | 高 |
+| 无 | DOUBLE | false | 角度 |
+| they | CONTAINER | true | 绑定目标 |
+| offset | VECTOR | true | 局部偏移 |
+| rotate | QUATERNION | true | 局部旋转 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 碰撞箱 |
+
+> 创建弧形斩击，局部坐标 +Z 为前方，曲面由子碰撞箱拼合
+
+```yaml
+hitbox arc 6 1 2 120
+```
+
+### 创建扇形攻击区（公有语句）
+
+> `hitbox sector <DOUBLE> <DOUBLE> <DOUBLE> *they [CONTAINER(@self)] *offset [VECTOR(0,0,0)] *rotate [QUATERNION(null)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| sector | SYMBOL | false | 形状 |
+| 无 | DOUBLE | false | 半径 |
+| 无 | DOUBLE | false | 高 |
+| 无 | DOUBLE | false | 角度 |
+| they | CONTAINER | true | 绑定目标 |
+| offset | VECTOR | true | 局部偏移 |
+| rotate | QUATERNION | true | 局部旋转 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 碰撞箱 |
+
+> 创建扇形攻击区，局部坐标 +Z 为前方，曲面由子碰撞箱拼合
+
+```yaml
+hitbox sector 6 2 100
+```
+
+### 创建环形围墙（公有语句）
+
+> `hitbox ring <DOUBLE> <DOUBLE> <DOUBLE> *they [CONTAINER(@self)] *offset [VECTOR(0,0,0)] *rotate [QUATERNION(null)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| ring | SYMBOL | false | 形状 |
+| 无 | DOUBLE | false | 外半径 |
+| 无 | DOUBLE | false | 厚度 |
+| 无 | DOUBLE | false | 高 |
+| they | CONTAINER | true | 绑定目标 |
+| offset | VECTOR | true | 局部偏移 |
+| rotate | QUATERNION | true | 局部旋转 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 碰撞箱 |
+
+> 创建环形围墙，局部坐标 +Z 为前方，曲面由子碰撞箱拼合
+
+```yaml
+hitbox ring 5 1 2
+```
 
 ### 创建球体碰撞箱（公有语句）
 
@@ -2404,6 +2615,29 @@ set &a[key] to 极品
 | HITBOX | 创建的碰撞箱 |
 
 > 创建球体碰撞箱
+
+### 创建竖直圆柱（公有语句）
+
+> `hitbox cylinder <DOUBLE> <DOUBLE> *they [CONTAINER(@self)] *offset [VECTOR(0,0,0)] *rotate [QUATERNION(null)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| cylinder | SYMBOL | false | 形状 |
+| 无 | DOUBLE | false | 半径 |
+| 无 | DOUBLE | false | 高 |
+| they | CONTAINER | true | 绑定目标 |
+| offset | VECTOR | true | 局部偏移 |
+| rotate | QUATERNION | true | 局部旋转 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 碰撞箱 |
+
+> 创建竖直圆柱，局部坐标 +Z 为前方，曲面由子碰撞箱拼合
+
+```yaml
+hitbox cylinder 3 4
+```
 
 ### 创建胶囊体碰撞箱（公有语句）
 
@@ -2424,6 +2658,56 @@ set &a[key] to 极品
 
 > 创建胶囊体碰撞箱
 
+### 创建螺旋轨道（公有语句）
+
+> `hitbox helix <DOUBLE> <DOUBLE> <DOUBLE> <DOUBLE> *they [CONTAINER(@self)] *offset [VECTOR(0,0,0)] *rotate [QUATERNION(null)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| helix | SYMBOL | false | 形状 |
+| 无 | DOUBLE | false | 轨道半径 |
+| 无 | DOUBLE | false | 管半径 |
+| 无 | DOUBLE | false | 高 |
+| 无 | DOUBLE | false | 圈数 |
+| they | CONTAINER | true | 绑定目标 |
+| offset | VECTOR | true | 局部偏移 |
+| rotate | QUATERNION | true | 局部旋转 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 碰撞箱 |
+
+> 创建螺旋轨道，局部坐标 +Z 为前方，曲面由子碰撞箱拼合
+
+```yaml
+hitbox helix 3 0.4 5 2
+```
+
+### 创建阶梯（公有语句）
+
+> `hitbox stair <DOUBLE> <DOUBLE> <DOUBLE> <DOUBLE> *they [CONTAINER(@self)] *offset [VECTOR(0,0,0)] *rotate [QUATERNION(null)]`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| stair | SYMBOL | false | 形状 |
+| 无 | DOUBLE | false | 宽 |
+| 无 | DOUBLE | false | 每级高度 |
+| 无 | DOUBLE | false | 每级深度 |
+| 无 | DOUBLE | false | 级数 |
+| they | CONTAINER | true | 绑定目标 |
+| offset | VECTOR | true | 局部偏移 |
+| rotate | QUATERNION | true | 局部旋转 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 碰撞箱 |
+
+> 创建阶梯，局部坐标 +Z 为前方，曲面由子碰撞箱拼合
+
+```yaml
+hitbox stair 3 0.5 1 6
+```
+
 ### 更新碰撞箱（公有语句）
 
 > `hitbox update <HITBOX>`
@@ -2434,6 +2718,22 @@ set &a[key] to 极品
 | 无 | HITBOX | false | 更新的碰撞箱 |
 
 > 更新碰撞箱
+
+### 检测两个碰撞箱是否相交（公有语句）
+
+> `hitbox test <HITBOX> <HITBOX>`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| test | SYMBOL | false | 操作 |
+| 无 | HITBOX | false | 碰撞箱 |
+| 无 | HITBOX | false | 另一个碰撞箱 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| BOOLEAN | 检测两个碰撞箱是否相交 |
+
+> 检测两个碰撞箱是否相交
 
 ### 添加复合体中的碰撞箱（公有语句）
 
@@ -2451,6 +2751,21 @@ set &a[key] to 极品
 
 > 添加复合体中的碰撞箱
 
+### 清空复合碰撞箱并返回删除数量（公有语句）
+
+> `hitbox clear <HITBOX>`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| clear | SYMBOL | false | 操作 |
+| 无 | HITBOX | false | 碰撞箱 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| INT | 清空复合碰撞箱并返回删除数量 |
+
+> 清空复合碰撞箱并返回删除数量
+
 ### 移除复合体中的碰撞箱（公有语句）
 
 > `hitbox remove <HITBOX> <INT>`
@@ -2461,7 +2776,42 @@ set &a[key] to 极品
 | 无 | HITBOX | false | 复合体碰撞箱 |
 | 无 | INT | false | 移除位置的索引 |
 
+| 返回值类型 | 描述 |
+|-----------|------|
+| BOOLEAN | 是否已删除 |
+
 > 移除复合体中的碰撞箱
+
+### 获取命中且存活的实体容器（公有语句）
+
+> `hitbox targets <HITBOX>`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| targets | SYMBOL | false | 操作 |
+| 无 | HITBOX | false | 碰撞箱 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| CONTAINER | 获取命中且存活的实体容器 |
+
+> 获取命中且存活的实体容器
+
+### 读取从零开始的子碰撞箱（公有语句）
+
+> `hitbox get <HITBOX> <INT>`
+
+| 先导词 | 类型 | 可选 | 描述 |
+|--------|------|------|------|
+| get | SYMBOL | false | 操作 |
+| 无 | HITBOX | false | 碰撞箱 |
+| 无 | INT | false | 索引 |
+
+| 返回值类型 | 描述 |
+|-----------|------|
+| HITBOX | 读取从零开始的子碰撞箱 |
+
+> 读取从零开始的子碰撞箱
 
 # Kether原生-变量
 
@@ -5868,13 +6218,13 @@ press bar clear they @self
 
 ## projectile
 
-### 生成一个无实体抛射物（公有语句）
+### 生成投射物（公有语句）
 
-> `projectile none <VECTOR> <HITBOX> *onHit [ANY] *onPeriod [ANY] *period/p [LONG(1)] *timeout/t [LONG(0)] *hitEntity/he [BOOLEAN(true)] *hitBlock/hb [BOOLEAN(false)] *through/th [BOOLEAN(false)] *they [CONTAINER(@self)]`
+> `projectile none/entity/ady/bukkit <VECTOR> <HITBOX> *onHit [ANY] *onPeriod [ANY] *period/p [LONG(1)] *timeout/t [LONG(0)] *hitEntity/he [BOOLEAN(true)] *hitBlock/hb [BOOLEAN(false)] *through/th [BOOLEAN(false)] *syncClient/sync [BOOLEAN(false)] *they [CONTAINER(@self)]`
 
 | 先导词 | 类型 | 可选 | 描述 |
 |--------|------|------|------|
-| none | SYMBOL | false | 抛射物类型 |
+| none/entity/ady/bukkit | SYMBOL | false | 抛射物类型 |
 | 无 | VECTOR | false | 下一Tick前进的方向 |
 | 无 | HITBOX | false | 碰撞箱 |
 | onHit | ANY | true | 碰撞时执行 |
@@ -5884,13 +6234,14 @@ press bar clear they @self
 | hitEntity/he | BOOLEAN | true | 是否与实体碰撞 |
 | hitBlock/hb | BOOLEAN | true | 是否与方块碰撞 |
 | through/th | BOOLEAN | true | 是否可以穿透方块 |
+| syncClient/sync | BOOLEAN | true | 向附近玩家同步碰撞箱 |
 | they | CONTAINER | true | 生成位置 |
 
 | 返回值类型 | 描述 |
 |-----------|------|
 | TARGET | 抛射物 |
 
-> 生成一个无实体抛射物
+> 生成投射物，命中时提供 @hitType、@hitLocation、@hitBlock 或 @hitEntity
 
 # RayTrace光线追踪
 
@@ -6908,18 +7259,81 @@ press bar clear they @self
 > @alive
 > !@alive
 
+### 主计分板同队生物和自己
+
+> `@ally `
+
+> 主计分板同队生物和自己
+
+> @range 12 @ally
+> @range 12 !@ally
+
 ### 数量过滤
 
-> `@amount [SYMBOL(take)]`
+> `@amount [INT(1)] [SYMBOL(take)]`
 
 | 类型 | 描述 |
 |------|------|
+| INT | 保留数量 |
 | SYMBOL | drop丢弃前方take丢弃后方 |
 
 > 丢弃超出指定容器大小范围的目标，可选择丢弃方式
 
 > @amount 1 drop
 > @amount 1 take
+
+### 仅保留动物
+
+> `@animal `
+
+> 仅保留动物
+
+> @range 12 @animal
+> @range 12 !@animal
+
+### 原点后方水平夹角内的目标
+
+> `@behind [DOUBLE(180)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 完整开角（度） |
+
+> 原点后方水平夹角内的目标
+
+> @range 12 @behind 120
+> @range 12 !@behind 120
+
+### 仅保留正在格挡的玩家
+
+> `@blocking `
+
+> 仅保留正在格挡的玩家
+
+> @range 12 @blocking
+> @range 12 !@blocking
+
+### 仅保留燃烧实体
+
+> `@burning `
+
+> 仅保留燃烧实体
+
+> @range 12 @burning
+> @range 12 !@burning
+
+### 连锁目标
+
+> `@chain/bounce [INT(4)] [DOUBLE(6)]`
+
+| 类型 | 描述 |
+|------|------|
+| INT | 最多命中数 |
+| DOUBLE | 每跳最大距离 |
+
+> 在已有目标中从原点逐跳选择最近目标，不重复命中，反选移除整条路径
+
+> @range 24 !@self @chain 4 6
 
 ### Sender当前位置
 
@@ -6962,6 +7376,73 @@ press bar clear they @self
 
 > @distance 5 10
 
+### 按目标与原点脚底的高度差过滤
+
+> `@elevation [DOUBLE(-2)] [DOUBLE(2)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 最小高度差 |
+| DOUBLE | 最大高度差 |
+
+> 按目标与原点脚底的高度差过滤
+
+> @range 12 @elevation -1 3
+> @range 12 !@elevation -1 3
+
+### 主计分板非同队生物，排除自己和盔甲架
+
+> `@enemy `
+
+> 主计分板非同队生物，排除自己和盔甲架
+
+> @range 12 @enemy
+> @range 12 !@enemy
+
+### 仅保留飞行或滑翔中的玩家
+
+> `@flying `
+
+> 仅保留飞行或滑翔中的玩家
+
+> @range 12 @flying
+> @range 12 !@flying
+
+### 原点前方水平夹角内的目标
+
+> `@front [DOUBLE(180)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 完整开角（度） |
+
+> 原点前方水平夹角内的目标
+
+> @range 12 @front 120
+> @range 12 !@front 120
+
+### 按玩家游戏模式过滤
+
+> `@gamemode [STRING]`
+
+| 类型 | 描述 |
+|------|------|
+| STRING | 逗号分隔的匹配项 |
+
+> 按玩家游戏模式过滤
+
+> @range 12 @gamemode survival,adventure
+> @range 12 !@gamemode survival,adventure
+
+### 仅保留着地实体
+
+> `@grounded `
+
+> 仅保留着地实体
+
+> @range 12 @grounded
+> @range 12 !@grounded
+
 ### 血量过滤
 
 > `@health/hp [DOUBLE(0.0)] [DOUBLE(1.0)]`
@@ -6975,6 +7456,28 @@ press bar clear they @self
 
 > @health 0 0.5
 
+### 仅保留受伤且存活的生物
+
+> `@injured `
+
+> 仅保留受伤且存活的生物
+
+> @range 12 @injured
+> @range 12 !@injured
+
+### 在已有容器内按碰撞箱过滤实体或坐标
+
+> `@inside [STRING]`
+
+| 类型 | 描述 |
+|------|------|
+| STRING | 碰撞箱变量名 |
+
+> 在已有容器内按碰撞箱过滤实体或坐标
+
+> @range 12 @inside area
+> @range 12 !@inside area
+
 ### 进入sender客户端的实体
 
 > `@joiner `
@@ -6983,6 +7486,46 @@ press bar clear they @self
 
 > @joiner
 > !@joiner
+
+### 仅保留生物实体（包含玩家）
+
+> `@living `
+
+> 仅保留生物实体（包含玩家）
+
+> @range 12 @living
+> @range 12 !@living
+
+### 仅保留非玩家生物，排除盔甲架
+
+> `@mob `
+
+> 仅保留非玩家生物，排除盔甲架
+
+> @range 12 @mob
+> @range 12 !@mob
+
+### 仅保留 Bukkit Monster 怪物
+
+> `@monster `
+
+> 仅保留 Bukkit Monster 怪物
+
+> @range 12 @monster
+> @range 12 !@monster
+
+### 按自定义名称或实体名称精确匹配
+
+> `@name [STRING]`
+
+| 类型 | 描述 |
+|------|------|
+| STRING | 逗号分隔的匹配项 |
+
+> 按自定义名称或实体名称精确匹配
+
+> @range 12 @name 守卫
+> @range 12 !@name 守卫
 
 ### 改变坐标
 
@@ -7014,6 +7557,41 @@ press bar clear they @self
 > @origin e
 > @origin l
 
+### 仅保留具有任意指定权限的玩家
+
+> `@permission [STRING]`
+
+| 类型 | 描述 |
+|------|------|
+| STRING | 逗号分隔的匹配项 |
+
+> 仅保留具有任意指定权限的玩家
+
+> @range 12 @permission orryx.heal
+> @range 12 !@permission orryx.heal
+
+### 仅保留玩家
+
+> `@player `
+
+> 仅保留玩家
+
+> @range 12 @player
+> @range 12 !@player
+
+### 按生物当前的药水效果过滤
+
+> `@potion [STRING]`
+
+| 类型 | 描述 |
+|------|------|
+| STRING | 逗号分隔的匹配项 |
+
+> 按生物当前的药水效果过滤
+
+> @range 12 @potion speed,poison
+> @range 12 !@potion speed,poison
+
 ### pvp筛选
 
 > `@pvp `
@@ -7034,6 +7612,15 @@ press bar clear they @self
 > 从容器中随机抽取N个目标
 
 > @random 3
+
+### 仅保留乘坐载具的实体
+
+> `@riding `
+
+> 仅保留乘坐载具的实体
+
+> @range 12 @riding
+> @range 12 !@riding
 
 ### sender玩家
 
@@ -7064,6 +7651,15 @@ press bar clear they @self
 > @sight
 > !@sight
 
+### 仅保留潜行玩家
+
+> `@sneaking `
+
+> 仅保留潜行玩家
+
+> @range 12 @sneaking
+> @range 12 !@sneaking
+
 ### 排序
 
 > `@sort [STRING(near)]`
@@ -7076,6 +7672,28 @@ press bar clear they @self
 
 > @sort near
 > @sort health
+
+### 仅保留疾跑玩家
+
+> `@sprinting `
+
+> 仅保留疾跑玩家
+
+> @range 12 @sprinting
+> @range 12 !@sprinting
+
+### 匹配任意原版计分板标签，区分大小写
+
+> `@tag [STRING]`
+
+| 类型 | 描述 |
+|------|------|
+| STRING | 逗号分隔的匹配项 |
+
+> 匹配任意原版计分板标签，区分大小写
+
+> @range 12 @tag boss,elite
+> @range 12 !@tag boss,elite
 
 ### dp队伍过滤
 
@@ -7115,6 +7733,15 @@ press bar clear they @self
 
 > @unique
 
+### 有效且未处于原版无敌、创造或旁观模式的存活生物
+
+> `@vulnerable `
+
+> 有效且未处于原版无敌、创造或旁观模式的存活生物
+
+> @range 12 @vulnerable
+> @range 12 !@vulnerable
+
 ### 添加/剔除世界目标
 
 > `@world [STRING(sender)]`
@@ -7144,6 +7771,54 @@ press bar clear they @self
 
 > @annular 2 3 5
 
+### 弧形斩击
+
+> `@arc [DOUBLE] [DOUBLE] [DOUBLE] [DOUBLE] [DOUBLE(0)] [DOUBLE(0)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 外半径 |
+| DOUBLE | 厚度 |
+| DOUBLE | 高 |
+| DOUBLE | 角度 |
+| DOUBLE | 前移距离 |
+| DOUBLE | 竖直偏移 |
+
+> 使用 弧形斩击 碰撞箱选取存活实体，沿原点水平朝向展开
+
+> @arc 6 1 2 120
+
+### 前向胶囊射束
+
+> `@beam [DOUBLE] [DOUBLE] [DOUBLE(0)] [DOUBLE(0)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 半径 |
+| DOUBLE | 长度 |
+| DOUBLE | 前移距离 |
+| DOUBLE | 竖直偏移 |
+
+> 使用 前向胶囊射束 碰撞箱选取存活实体，沿原点水平朝向展开
+
+> @beam 0.4 8
+
+### 三轴定向盒
+
+> `@box [DOUBLE] [DOUBLE] [DOUBLE] [DOUBLE(0)] [DOUBLE(0)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 宽 |
+| DOUBLE | 高 |
+| DOUBLE | 深 |
+| DOUBLE | 前移距离 |
+| DOUBLE | 竖直偏移 |
+
+> 使用 三轴定向盒 碰撞箱选取存活实体，沿原点水平朝向展开
+
+> @box 3 2 5
+
 ### 圆锥体范围
 
 > `@cone [DOUBLE(5.0)] [DOUBLE(10.0)] [DOUBLE(0.0)] [DOUBLE(0.0)] [BOOLEAN(false)]`
@@ -7160,6 +7835,37 @@ press bar clear they @self
 
 > @cone 5 10
 
+### 前向圆锥
+
+> `@conehit [DOUBLE] [DOUBLE] [DOUBLE(0)] [DOUBLE(0)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 底半径 |
+| DOUBLE | 长度 |
+| DOUBLE | 前移距离 |
+| DOUBLE | 竖直偏移 |
+
+> 使用 前向圆锥 碰撞箱选取存活实体，沿原点水平朝向展开
+
+> @conehit 3 8
+
+### 十字攻击区
+
+> `@cross [DOUBLE] [DOUBLE] [DOUBLE] [DOUBLE(0)] [DOUBLE(0)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 臂长 |
+| DOUBLE | 宽 |
+| DOUBLE | 高 |
+| DOUBLE | 前移距离 |
+| DOUBLE | 竖直偏移 |
+
+> 使用 十字攻击区 碰撞箱选取存活实体，沿原点水平朝向展开
+
+> @cross 5 1 2
+
 ### 圆柱体范围
 
 > `@cylinder/cyl [DOUBLE(5.0)] [DOUBLE(10.0)] [DOUBLE(0.0)] [DOUBLE(0.0)] [BOOLEAN(false)]`
@@ -7175,6 +7881,36 @@ press bar clear they @self
 > 以玩家朝向为轴心的圆柱体范围选取
 
 > @cylinder 5 10
+
+### 扇形攻击区
+
+> `@fan [DOUBLE] [DOUBLE] [DOUBLE] [DOUBLE(0)] [DOUBLE(0)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 半径 |
+| DOUBLE | 高 |
+| DOUBLE | 角度 |
+| DOUBLE | 前移距离 |
+| DOUBLE | 竖直偏移 |
+
+> 使用 扇形攻击区 碰撞箱选取存活实体，沿原点水平朝向展开
+
+> @fan 6 2 100
+
+### 扇形弧线落点
+
+> `@fanpoints [INT] [DOUBLE] [DOUBLE]`
+
+| 类型 | 描述 |
+|------|------|
+| INT | 点数 |
+| DOUBLE | 半径 |
+| DOUBLE | 角度 |
+
+> 以原点生成扇形弧线落点，单次最多 512 个坐标
+
+> @fanpoints 5 8 90
 
 ### 脚下地面位置
 
@@ -7196,14 +7932,73 @@ press bar clear they @self
 |------|------|
 | DOUBLE | 上半径 |
 | DOUBLE | 下半径 |
-| DOUBLE | 仰角 |
+| DOUBLE | 长度 |
 | DOUBLE | 偏航角 |
 | DOUBLE | y轴偏移 |
 | BOOLEAN | 跟随pitch |
 
-> 前方扇形范围的实体
+> 选取圆台范围内的实体
 
 > @frustum 1 5 10 0 1 false
+
+### 前向圆台
+
+> `@frustumhit [DOUBLE] [DOUBLE] [DOUBLE] [DOUBLE(0)] [DOUBLE(0)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 起点半径 |
+| DOUBLE | 终点半径 |
+| DOUBLE | 长度 |
+| DOUBLE | 前移距离 |
+| DOUBLE | 竖直偏移 |
+
+> 使用 前向圆台 碰撞箱选取存活实体，沿原点水平朝向展开
+
+> @frustumhit 1 4 8
+
+### 矩形阵列
+
+> `@grid [INT] [INT] [DOUBLE]`
+
+| 类型 | 描述 |
+|------|------|
+| INT | 列数 |
+| INT | 行数 |
+| DOUBLE | 间距 |
+
+> 以原点生成矩形阵列，单次最多 512 个坐标
+
+> @grid 3 4 1.5
+
+### 螺旋轨道
+
+> `@helix [DOUBLE] [DOUBLE] [DOUBLE] [DOUBLE] [DOUBLE(0)] [DOUBLE(0)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 轨道半径 |
+| DOUBLE | 管半径 |
+| DOUBLE | 高 |
+| DOUBLE | 圈数 |
+| DOUBLE | 前移距离 |
+| DOUBLE | 竖直偏移 |
+
+> 使用 螺旋轨道 碰撞箱选取存活实体，沿原点水平朝向展开
+
+> @helix 3 0.4 5 2
+
+### 碰撞箱选取
+
+> `@hitbox/collider [STRING]`
+
+| 类型 | 描述 |
+|------|------|
+| STRING | 存储碰撞箱的变量名 |
+
+> 以脚本变量中的碰撞箱查询命中的存活实体
+
+> @hitbox area
 
 ### 线段范围
 
@@ -7280,6 +8075,34 @@ press bar clear they @self
 
 > @obb 2 2 2 2 1 true
 
+### 前方等距落点
+
+> `@path [INT] [DOUBLE]`
+
+| 类型 | 描述 |
+|------|------|
+| INT | 点数 |
+| DOUBLE | 间距 |
+
+> 以原点生成前方等距落点，单次最多 512 个坐标
+
+> @path 8 1.5
+
+### 竖直圆柱
+
+> `@pillar [DOUBLE] [DOUBLE] [DOUBLE(0)] [DOUBLE(0)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 半径 |
+| DOUBLE | 高 |
+| DOUBLE | 前移距离 |
+| DOUBLE | 竖直偏移 |
+
+> 使用 竖直圆柱 碰撞箱选取存活实体，沿原点水平朝向展开
+
+> @pillar 3 4
+
 ### 球形范围
 
 > `@range [DOUBLE(10.0)]`
@@ -7346,8 +8169,53 @@ press bar clear they @self
 
 > 前方扇形范围的实体
 
-> @sector 10 120 2 0 false
-> @sec 10 120 2 true
+> @sector 10 120 2 0
+> @sec 10 120 2
+
+### 球面均匀落点
+
+> `@spherepoints [INT] [DOUBLE]`
+
+| 类型 | 描述 |
+|------|------|
+| INT | 点数 |
+| DOUBLE | 半径 |
+
+> 以原点生成球面均匀落点，单次最多 512 个坐标
+
+> @spherepoints 32 4
+
+### 螺旋落点
+
+> `@spiral [INT] [DOUBLE] [DOUBLE] [DOUBLE]`
+
+| 类型 | 描述 |
+|------|------|
+| INT | 点数 |
+| DOUBLE | 半径 |
+| DOUBLE | 旋转圈 |
+| DOUBLE | 高度 |
+
+> 以原点生成螺旋落点，单次最多 512 个坐标
+
+> @spiral 24 3 2 5
+
+### 阶梯
+
+> `@stair [DOUBLE] [DOUBLE] [DOUBLE] [DOUBLE] [DOUBLE(0)] [DOUBLE(0)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 宽 |
+| DOUBLE | 每级高度 |
+| DOUBLE | 每级深度 |
+| DOUBLE | 级数 |
+| DOUBLE | 前移距离 |
+| DOUBLE | 竖直偏移 |
+
+> 使用 阶梯 碰撞箱选取存活实体，沿原点水平朝向展开
+
+> @stair 3 0.5 1 6
 
 ### 原点偏移
 
@@ -7365,6 +8233,22 @@ press bar clear they @self
 
 > @vector 2 3 5 true false
 > @direction x y z yaw pitch
+
+### 环形围墙
+
+> `@wallring [DOUBLE] [DOUBLE] [DOUBLE] [DOUBLE(0)] [DOUBLE(0)]`
+
+| 类型 | 描述 |
+|------|------|
+| DOUBLE | 外半径 |
+| DOUBLE | 厚度 |
+| DOUBLE | 高 |
+| DOUBLE | 前移距离 |
+| DOUBLE | 竖直偏移 |
+
+> 使用 环形围墙 碰撞箱选取存活实体，沿原点水平朝向展开
+
+> @wallring 5 1 2
 
 # Trigger触发器列表
 

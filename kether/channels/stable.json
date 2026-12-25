@@ -2,9 +2,9 @@
     "$schema": "https://zhibeigg.github.io/Orryx/kether/contracts/channel-manifest-v1.schema.json",
     "formatVersion": 1,
     "channel": "stable",
-    "releaseId": "Orryx@2.54.130+31996f8244b16cd4629971c4bea417702184d49b",
-    "pluginVersion": "2.54.130",
-    "commit": "31996f8244b16cd4629971c4bea417702184d49b",
-    "publishedAt": "2026-07-15T20:30:32Z",
-    "releaseManifest": "/Orryx/kether/releases/2.54.130/31996f8244b16cd4629971c4bea417702184d49b/manifest.json"
+    "releaseId": "Orryx@2.55.132+55573973d5454248eb6141a52c09685484ea32e9",
+    "pluginVersion": "2.55.132",
+    "commit": "55573973d5454248eb6141a52c09685484ea32e9",
+    "publishedAt": "2026-12-25T19:31:19Z",
+    "releaseManifest": "/Orryx/kether/releases/2.55.132/55573973d5454248eb6141a52c09685484ea32e9/manifest.json"
 }
