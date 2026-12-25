@@ -51,13 +51,16 @@ class EditorFilePolicyTest {
     @Test
     fun `rejects symbolic links`() {
         val outside = Files.createTempDirectory("orryx-editor-outside")
-        val link = root.resolve("linked")
+        // 根目录会先过滤白名单外的名称，必须使用受管理的目录才能触发符号链接检查。
+        val link = root.resolve("skills")
         val linked = runCatching { Files.createSymbolicLink(link, outside) }.isSuccess
         try {
             assumeTrue(linked, "当前环境不允许创建符号链接")
             val policy = EditorFilePolicy(root)
             assertThrows(EditorFilePolicy.PolicyException::class.java) { policy.listTree(null) }
-            assertThrows(EditorFilePolicy.PolicyException::class.java) { policy.writeTextAtomic("linked/file.yml", "x") }
+            assertThrows(EditorFilePolicy.PolicyException::class.java) { policy.snapshotManifest() }
+            assertThrows(EditorFilePolicy.PolicyException::class.java) { policy.writeTextAtomic("skills/file.yml", "x") }
+            assertFalse(Files.exists(outside.resolve("file.yml")))
         } finally {
             Files.deleteIfExists(link)
             Files.deleteIfExists(outside)
