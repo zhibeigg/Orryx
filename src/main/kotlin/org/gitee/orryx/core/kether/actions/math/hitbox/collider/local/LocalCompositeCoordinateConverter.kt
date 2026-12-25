@@ -4,7 +4,7 @@ import org.gitee.orryx.api.collider.local.ICoordinateConverter
 import org.joml.Quaterniond
 import org.joml.Vector3d
 
-class LocalCompositeCoordinateConverter(private val composite: LocalComposite<*, *>) : ICoordinateConverter {
+class LocalCompositeCoordinateConverter(internal val composite: LocalComposite<*, *>) : ICoordinateConverter {
 
     private val version = ShortArray(2)
     private val cachedPosition = Vector3d(Double.NaN, Double.NaN, Double.NaN)
@@ -25,11 +25,10 @@ class LocalCompositeCoordinateConverter(private val composite: LocalComposite<*,
         get() = cachedRotation
 
     override fun update() {
-        if (composite.disable()) return
-
         composite.update()
-        val latestRotation = composite.rotation
-        val latestPosition = composite.position
+    }
+
+    internal fun publish(latestPosition: Vector3d, latestRotation: Quaterniond) {
         if (cachedPosition != latestPosition) {
             cachedPosition.set(latestPosition)
             version[0]++
@@ -39,5 +38,4 @@ class LocalCompositeCoordinateConverter(private val composite: LocalComposite<*,
             version[1]++
         }
     }
-
 }

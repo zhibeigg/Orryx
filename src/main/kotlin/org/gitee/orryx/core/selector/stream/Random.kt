@@ -24,8 +24,24 @@ object Random: ISelectorStream {
 
         if (container.targets.size <= amount) return
 
-        val retained = container.targets.shuffled().take(amount)
+        val retained = sample(container.targets, amount)
         container.targets.clear()
         container.targets.addAll(retained)
+    }
+
+    /** 蓄水池抽样只保存所需的目标，最后打乱样本以保留随机顺序。 */
+    internal fun <T> sample(values: Collection<T>, amount: Int, rng: kotlin.random.Random = kotlin.random.Random.Default): List<T> {
+        if (amount <= 0) return emptyList()
+        if (amount >= values.size) return values.toList()
+        val result = ArrayList<T>(amount)
+        values.forEachIndexed { index, value ->
+            if (index < amount) result.add(value)
+            else {
+                val slot = rng.nextInt(index + 1)
+                if (slot < amount) result[slot] = value
+            }
+        }
+        result.shuffle(rng)
+        return result
     }
 }

@@ -11,7 +11,7 @@ import org.joml.Vector3d
 open class LocalSphere<T : ITargetLocation<*>>(
     localCenter: Vector3d,
     radius: Double,
-    private val parent: ICoordinateConverter
+    internal val parent: ICoordinateConverter
 ) : ILocalSphere<T> {
 
     private val globalCenter = Vector3d()
@@ -43,6 +43,7 @@ open class LocalSphere<T : ITargetLocation<*>>(
             return globalCenter
         }
         set(center) {
+            parent.update()
             dirty = true
             version[0] = parent.positionVersion()
             version[1] = parent.rotationVersion()

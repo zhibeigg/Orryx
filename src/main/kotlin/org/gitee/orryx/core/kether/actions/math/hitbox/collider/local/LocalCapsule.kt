@@ -14,7 +14,7 @@ open class LocalCapsule<T : ITargetLocation<*>>(
     radius: Double,
     localCenter: Vector3d,
     localRotation: Quaterniond,
-    private val parent: ICoordinateConverter
+    internal val parent: ICoordinateConverter
 ) : ILocalCapsule<T> {
 
     private val globalCenter = Vector3d()

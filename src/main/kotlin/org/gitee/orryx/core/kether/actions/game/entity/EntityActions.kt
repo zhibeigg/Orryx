@@ -1,6 +1,10 @@
 package org.gitee.orryx.core.kether.actions.game.entity
 
 import org.bukkit.Location
+import org.gitee.orryx.api.adapters.entity.AbstractNoneEntity
+import taboolib.common.platform.function.submit
+import taboolib.common5.clong
+import java.util.concurrent.CompletableFuture
 import org.bukkit.entity.EntityType
 import org.gitee.orryx.api.adapters.entity.AbstractAdyeshachEntity
 import org.gitee.orryx.api.adapters.entity.AbstractBukkitEntity
@@ -26,6 +30,13 @@ object EntityActions {
             .addEntry("实体参数key", Type.STRING, default = "uuid")
             .addContainerEntry("被获取的实体", optional = true, default = "@self")
             .result("指定参数", Type.ANY),
+        Action.new("Entity实体操作", "生成虚拟实体", "entity")
+            .description("为每个位置生成一个可移动的虚拟目标，脚本结束时自动回收")
+            .addEntry("虚拟实体标识符", Type.SYMBOL, head = "none")
+            .addEntry("存活刻数，0 表示随脚本回收", Type.LONG, optional = true, head = "timeout", default = "0")
+            .addContainerEntry("实体生成位置", optional = true, default = "@self")
+            .example("entity none timeout 40 they \"@self\"")
+            .result("虚拟实体列表", Type.CONTAINER),
         Action.new("Entity实体操作", "生成原版实体", "entity")
             .description("生成原版实体，脚本运行时间必须大于实体存在时间，若提前停止将会直接回收实体")
             .addEntry("生成标识符", Type.SYMBOL, head = "spawn")
@@ -54,10 +65,42 @@ object EntityActions {
             .addContainerEntry("实体", optional = false)
     ) {
         it.switch {
+            case("none") { none(this) }
             case("spawn") { spawn(this) }
             case("ady") { adySpawn(this) }
             case("remove", "destroy") { remove(this) }
             other { fieldGet(this) }
+        }
+    }
+
+    private fun none(reader: QuestReader): ScriptAction<Any?> {
+        val timeout = reader.nextHeadAction("timeout", def = 0)
+        val they = reader.nextTheyContainerOrNull()
+        return actionFuture { future ->
+            run(timeout).thenComposeMain { value ->
+                val ticks = value.clong
+                require(ticks >= 0) { "entity none 存活时间不能为负" }
+                containerOrSelf(they) { it }.thenApplyMain { targets ->
+                    val entities = targets.mapNotNullInstance<ITargetLocation<*>, AbstractNoneEntity> {
+                        AbstractNoneEntity(it.location.clone())
+                    }
+                    val done = CompletableFuture<Unit>()
+                    fun release() {
+                        entities.forEach { it.remove() }
+                        done.complete(Unit)
+                    }
+                    if (entities.isNotEmpty()) {
+                        val task = if (ticks > 0) submit(delay = ticks) { release() } else null
+                        addOrryxCloseable(done) {
+                            runOnMainThread {
+                                task?.cancel()
+                                release()
+                            }
+                        }
+                    }
+                    Container(entities.toCollection(linkedSetOf()))
+                }
+            }.completeInto(future)
         }
     }
 
@@ -97,7 +140,7 @@ object EntityActions {
                                         }.thenApply { container ->
                                             addOrryxCloseable(builder.removed) {
                                                 fun clean() {
-                                                    builder.task.cancel()
+                                                    builder.removed.complete(true)
                                                     container.forEachInstance<ITargetEntity<*>> { target ->
                                                         if (target.entity.isValid) {
                                                             target.entity.remove()
@@ -154,7 +197,7 @@ object EntityActions {
                                         }.thenAccept { container ->
                                             addOrryxCloseable(builder.removed) {
                                                 fun clean() {
-                                                    builder.task.cancel()
+                                                    builder.removed.complete(true)
                                                     container.forEachInstance<ITargetEntity<*>> { target ->
                                                         if (target.entity.isValid) {
                                                             target.entity.remove()
@@ -176,17 +219,14 @@ object EntityActions {
     }
 
     private fun remove(reader: QuestReader): ScriptAction<Any?> {
-        val they = reader.nextTheyContainerOrNull()
+        val they = reader.nextTheyContainerOrNull() ?: error("必须使用 they")
         return actionFuture { future ->
-            ensureSync {
-                they ?: error("必须使用they")
-                container(they) {
-                    it.forEachInstance<ITargetEntity<*>> { target ->
-                        if (target.entity.isValid) target.entity.remove()
-                    }
-                    future.complete(null)
+            container(they) { it }.thenApplyMain { targets ->
+                targets.forEachInstance<ITargetEntity<*>> { target ->
+                    if (target.entity.isValid) target.entity.remove()
                 }
-            }
+                null
+            }.completeInto(future)
         }
     }
 
@@ -194,10 +234,9 @@ object EntityActions {
         val key = reader.nextToken().uppercase()
         val they = reader.nextTheyContainerOrNull()
         return actionFuture { future ->
-            containerOrSelf(they) {
-                val entity = it.firstInstance<ITargetEntity<*>>().entity
-                future.complete(EntityField.valueOf(key).get(entity))
-            }
+            containerOrSelf(they) { it.firstInstance<ITargetEntity<*>>().entity }
+                .thenApplyMain { EntityField.valueOf(key).get(it) }
+                .completeInto(future)
         }
     }
 }

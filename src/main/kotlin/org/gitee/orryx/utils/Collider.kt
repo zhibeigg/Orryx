@@ -7,7 +7,6 @@ import org.gitee.orryx.core.kether.actions.math.hitbox.collider.basic.closestPoi
 import org.gitee.orryx.core.kether.actions.math.hitbox.collider.local.TargetCoordinateConverter
 import org.gitee.orryx.core.targets.ITargetLocation
 import org.joml.Intersectiond
-import org.joml.Math.clamp
 import org.joml.Vector3d
 import kotlin.math.abs
 import kotlin.math.max
@@ -36,7 +35,8 @@ import kotlin.math.min
 fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> colliding(collider: ICollider<T1>, other: ICollider<T2>?): Boolean {
     if (other == null) return false
     if (collider.disable() || other.disable()) return false
-    if (other === collider) return true
+    if (collider.type == ColliderType.NONE || other.type == ColliderType.NONE) return false
+    if (other === collider && collider !is IComposite<*, *>) return true
     val fastCollider1 = collider.fastCollider
     val fastCollider2 = other.fastCollider
     // 快速碰撞检测
@@ -92,7 +92,7 @@ fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> colliding(collider: ICollid
             ColliderType.COMPOSITE -> isColliding(other as IComposite<T2, ICollider<T2>>, collider)
             ColliderType.NONE -> false
         }
-        ColliderType.COMPOSITE -> isColliding(collider as IComposite<T2, ICollider<T2>>, other)
+        ColliderType.COMPOSITE -> isColliding(collider as IComposite<T1, ICollider<T1>>, other)
         ColliderType.NONE -> false
     }
 }
@@ -221,7 +221,7 @@ fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> isColliding(sphere: ISphere
  * @return 有碰撞返回true
  */
 fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> isColliding(sphere: ISphere<T1>, other: ISphere<T2>): Boolean {
-    return Intersectiond.testSphereSphere(sphere.center, square(sphere.radius), other.center, square(other.radius))
+    return sphere.center.distanceSquared(other.center) <= square(sphere.radius + other.radius)
 }
 
 /**
@@ -313,12 +313,7 @@ fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> isColliding(ray: IRay<T1>, 
     val origin = ray.origin
     val end = rayEnd(ray)
     val center = sphere.center
-    return Intersectiond.testLineSegmentSphere(
-        origin.x, origin.y, origin.z,
-        end.x, end.y, end.z,
-        center.x, center.y, center.z,
-        square(sphere.radius)
-    )
+    return getClosestPointOnSegment(origin, end, center).distanceSquared(center) <= square(sphere.radius)
 }
 
 /**
@@ -368,15 +363,14 @@ fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> isColliding(ray: IRay<T1>, 
 }
 
 /**
- * 判断射线与射线是否碰撞<br></br>
- * 这有必要吗🤣
+ * 判断两条有限射线段是否相交，包括共线和退化线段。
  *
  * @param ray   射线
  * @param other 射线
  * @return 有碰撞返回true
  */
 fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> isColliding(ray: IRay<T1>, other: IRay<T2>): Boolean {
-    return isSegmentCross(ray.origin, rayEnd(ray), other.origin, rayEnd(other))
+    return getClosestDistanceBetweenSegmentsSqr(ray.origin, rayEnd(ray), other.origin, rayEnd(other)) <= 1e-12
 }
 
 /**
@@ -387,7 +381,12 @@ fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> isColliding(ray: IRay<T1>, 
  * @return 有碰撞返回true
  */
 fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> isColliding(aabb: IAABB<T1>, other: IAABB<T2>): Boolean {
-    return Intersectiond.testAabAab(aabb.min, aabb.max, other.min, other.max)
+    val a = aabb.center
+    val b = other.center
+    val ah = aabb.halfExtents
+    val bh = other.halfExtents
+    return abs(a.x - b.x) <= ah.x + bh.x && abs(a.y - b.y) <= ah.y + bh.y &&
+        abs(a.z - b.z) <= ah.z + bh.z
 }
 
 fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> isColliding(obb: IOBB<T1>, aabb: IAABB<T2>): Boolean {
@@ -418,6 +417,7 @@ fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> isColliding(obb: IOBB<T1>, 
  * @return 有碰撞返回true
  */
 fun <T1: ITargetLocation<*>, T2: ITargetLocation<*>> isColliding(composite: IComposite<T1, ICollider<T1>>, other: ICollider<T2>): Boolean {
+    if (composite.disable() || other.disable()) return false
     val count = composite.collidersCount
     for (i in 0..<count) {
         if (colliding(composite.getCollider(i), other)) {
@@ -441,29 +441,6 @@ fun getClosestPointOnSegment(start: Vector3d, end: Vector3d, point: Vector3d): V
     if (lengthSquared <= 1e-12) return Vector3d(start)
     val parameter = segment.dot(point.sub(start, Vector3d())) / lengthSquared
     return segment.mul(parameter.coerceIn(0.0, 1.0)).add(start)
-}
-
-/**
- * 判断线段相交
- *
- * @param start1 线段 1 起点
- * @param end1   线段 1 终点
- * @param start2 线段 2 起点
- * @param end2   线段 2 终点
- * @return 相交返回true
- */
-private fun isSegmentCross(start1: Vector3d, end1: Vector3d, start2: Vector3d, end2: Vector3d): Boolean {
-    if (min(start1.x, end1.x) - max(start2.x, end2.x) > 0.01 || min(start1.y, end1.y) - max(start2.y, end2.y) > 0.01 
-        || min(start1.z, end1.z) - max(start2.z, end2.z) > 0.01 || min(start2.x, end2.x) - max(start1.x, end1.x) > 0.01 
-        || min(start2.y, end2.y) - max(start1.y, end1.y) > 0.01 || min(start2.z, end2.z) - max(start1.z, end1.z) > 0.01) {
-        return false
-    }
-    val line1 = end1.sub(start1, Vector3d())
-    val line2 = end2.sub(start2, Vector3d())
-    val v1 = Vector3d()
-    val v2 = Vector3d()
-    return line1.cross(start2.sub(start1, v1), v1).normalize() != line1.cross(end2.sub(start1, v2), v2).normalize()
-            && line2.cross(start1.sub(start2, v1), v1).normalize() != line2.cross(end1.sub(start2, v2), v2).normalize()
 }
 
 /**
@@ -502,23 +479,12 @@ fun <T: ITargetLocation<*>> getClosestPointOBB(point: Vector3d, obb: IOBB<T>): V
     val axes = obb.axes
     for (i in 0..2) {
         // 计算距离向量到 OBB 坐标轴的投影长度 即距离向量在 OBB 坐标系中的对应坐标轴的长度
-        var distance = dist.dot(axes[i])
-        distance = clamp(distance, -extents[i], extents[i])
+        val distance = dist.dot(axes[i]).coerceIn(-extents[i], extents[i])
         // 还原到世界坐标
         nearP.x += distance * axes[i].x
         nearP.y += distance * axes[i].y
         nearP.z += distance * axes[i].z
     }
-    return nearP
-}
-
-private fun <T: ITargetLocation<*>> getClosestPointAABB(point: Vector3d, aabb: IAABB<T>): Vector3d {
-    val nearP = Vector3d()
-    val min = aabb.min
-    val max = aabb.max
-    nearP.x = clamp(point.x, min.x, max.x)
-    nearP.y = clamp(point.y, min.y, max.y)
-    nearP.z = clamp(point.z, min.z, max.z)
     return nearP
 }
 

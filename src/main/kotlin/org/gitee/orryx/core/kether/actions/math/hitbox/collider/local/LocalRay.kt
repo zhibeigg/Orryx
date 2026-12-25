@@ -13,7 +13,7 @@ open class LocalRay<T : ITargetLocation<*>>(
     localOrigin: Vector3d,
     localDirection: Vector3d,
     length: Double,
-    private val parent: ICoordinateConverter
+    internal val parent: ICoordinateConverter
 ) : ILocalRay<T> {
 
     private val globalOrigin = Vector3d()
@@ -44,6 +44,7 @@ open class LocalRay<T : ITargetLocation<*>>(
     override var direction: Vector3d
         get() { update(); return globalDirection }
         set(direction) {
+            parent.update()
             dirty = true
             version[1] = parent.rotationVersion()
             val rotation: Quaterniond = parent.rotation.conjugate(Quaterniond())

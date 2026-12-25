@@ -1183,7 +1183,7 @@
       "shared": false,
       "source": {
         "function": "entityParser",
-        "line": 22,
+        "line": 26,
         "path": "src/main/kotlin/org/gitee/orryx/core/kether/actions/game/entity/EntityActions.kt"
       }
     },
@@ -1615,14 +1615,14 @@
         "generic"
       ],
       "danger": {
-        "classification": "state-mutating",
-        "evidence": [
-          "remove("
-        ]
+        "classification": "not-detected",
+        "evidence": []
       },
       "execution": {
-        "evidence": [],
-        "thread": "any"
+        "evidence": [
+          ".world"
+        ],
+        "thread": "main"
       },
       "name": "hitbox",
       "namespace": "ORRYX_NAMESPACE",
@@ -1636,7 +1636,7 @@
       "shared": true,
       "source": {
         "function": "actionHitbox",
-        "line": 92,
+        "line": 93,
         "path": "src/main/kotlin/org/gitee/orryx/core/kether/actions/math/hitbox/HitBoxActions.kt"
       }
     },
@@ -2653,7 +2653,7 @@
       "shared": true,
       "source": {
         "function": "actionLookAt",
-        "line": 59,
+        "line": 16,
         "path": "src/main/kotlin/org/gitee/orryx/core/kether/actions/game/projectile/ProjectileAction.kt"
       }
     },
@@ -3789,7 +3789,31 @@
   "generator": "scripts/build_action_schema.py",
   "implicitVariables": [
     {
+      "name": "@hitBlock",
+      "sources": [
+        "src/main/kotlin/org/gitee/orryx/core/kether/actions/game/projectile/Projectile.kt"
+      ]
+    },
+    {
       "name": "@hitEntity",
+      "sources": [
+        "src/main/kotlin/org/gitee/orryx/core/kether/actions/game/projectile/Projectile.kt"
+      ]
+    },
+    {
+      "name": "@hitLocation",
+      "sources": [
+        "src/main/kotlin/org/gitee/orryx/core/kether/actions/game/projectile/Projectile.kt"
+      ]
+    },
+    {
+      "name": "@hitType",
+      "sources": [
+        "src/main/kotlin/org/gitee/orryx/core/kether/actions/game/projectile/Projectile.kt"
+      ]
+    },
+    {
+      "name": "@projectile",
       "sources": [
         "src/main/kotlin/org/gitee/orryx/core/kether/actions/game/projectile/Projectile.kt"
       ]
@@ -3847,11 +3871,11 @@
   ],
   "schemaVersion": "1.0",
   "sourceRoot": "src/main/kotlin/org/gitee/orryx/core/kether",
-  "sourceSha256": "d62850d655631a232a743220397b0a504d0e3c3f92a4a351eac716ada2486d51",
+  "sourceSha256": "5574a38e7c7bf52079723ebc27087fc2716fbee8081c154b9997e6e7de838b2d",
   "summary": {
     "actionCount": 123,
     "aliasCount": 8,
-    "implicitVariableCount": 9,
-    "sourceFileCount": 83
+    "implicitVariableCount": 13,
+    "sourceFileCount": 84
   }
 }

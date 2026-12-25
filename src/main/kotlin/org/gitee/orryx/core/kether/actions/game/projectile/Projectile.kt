@@ -1,22 +1,28 @@
 package org.gitee.orryx.core.kether.actions.game.projectile
 
+import org.bukkit.Bukkit
+import org.bukkit.Location
 import org.bukkit.block.Block
+import org.bukkit.entity.Player
+import org.gitee.orryx.api.adapters.entity.AbstractNoneEntity
+import org.gitee.orryx.core.collider.copyFor
+import org.gitee.orryx.core.message.collider.ColliderRenderColor
+import org.gitee.orryx.core.message.collider.ColliderSyncManager
 import org.bukkit.potion.PotionEffect
 import org.bukkit.potion.PotionEffectType
 import org.gitee.orryx.api.adapters.IEntity
 import org.gitee.orryx.api.adapters.IVector
 import org.gitee.orryx.api.collider.local.ILocalCollider
 import org.gitee.orryx.core.kether.actions.game.projectile.Projectile.ProjectileType.*
-import org.gitee.orryx.core.kether.actions.math.hitbox.collider.basic.AABBPlus
 import org.gitee.orryx.core.targets.ITargetLocation
 import org.gitee.orryx.utils.*
 import org.joml.Vector3d
 import taboolib.common.platform.function.submit
-import taboolib.common.platform.function.warning
 import taboolib.common.platform.service.PlatformExecutor
 import taboolib.library.kether.ParsedAction
 import taboolib.library.kether.QuestContext
 import taboolib.module.kether.run
+import taboolib.module.kether.script
 import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CompletionStage
@@ -28,7 +34,7 @@ class Projectile<T: ITargetLocation<*>>(
     val period: Long,
     val timeout: Long,
     parent: T,
-    val hitbox: ILocalCollider<*>,
+    hitbox: ILocalCollider<*>,
     val vector: ParsedAction<*>,
     val onHit: ParsedAction<*>?,
     val onPeriod: ParsedAction<*>?,
@@ -39,7 +45,20 @@ class Projectile<T: ITargetLocation<*>>(
 
     var isSyncClient = false
 
-    val source: IEntity = parent as IEntity
+    val source: IEntity = when {
+        type == NONE -> parent as? AbstractNoneEntity ?: AbstractNoneEntity(parent.location.clone())
+        parent.getSource() is Player -> error("不能将玩家作为投射物实体，请使用 projectile none")
+        parent is IEntity -> parent
+        else -> error("实体投射物必须绑定到已生成的实体")
+    }
+
+    val hitbox: ILocalCollider<*> = hitbox.copyFor((source as? ITargetLocation<*> ?: parent).coordinateConverter())
+    private val emitter = if (type == NONE) (parent.getSource() as? org.bukkit.entity.Entity)?.uniqueId else null
+    private val syncId by lazy { "projectile-${UUID.randomUUID()}" }
+    private val viewers = mutableSetOf<UUID>()
+    private var owner: UUID? = null
+    private var previous = source.location.clone()
+    private var stopOnImpact = false
 
     val removed = CompletableFuture<Boolean>()
 
@@ -53,15 +72,12 @@ class Projectile<T: ITargetLocation<*>>(
         get() = lifetime.ticked
     private var hitCount = 0
     private val hitCountMap = HashMap<UUID, Int>()
-    private val entityBoundsCenter = Vector3d()
-    private val entityBoundsExtents = Vector3d()
-    private val entityBounds = AABBPlus<ITargetLocation<*>>(entityBoundsExtents, entityBoundsCenter)
-    private var warnedUnsupportedBlockCollision = false
 
     fun start(frame: QuestContext.Frame) {
         if (!started.compareAndSet(false, true)) return
         ensureSync {
             if (!lifecycle.isActive) return@ensureSync
+            owner = (frame.script().sender?.origin as? Player)?.uniqueId ?: emitter
             source.getBukkitLivingEntity()?.let { entity ->
                 entity.setGravity(true)
                 val potionDuration = timeout.coerceIn(1L, Int.MAX_VALUE.toLong()).toInt()
@@ -71,6 +87,11 @@ class Projectile<T: ITargetLocation<*>>(
                 nextTick(frame)
             }
             nextTick(frame)
+        }.whenComplete { _, failure ->
+            if (failure != null) {
+                failure.printStackTrace()
+                remove()
+            }
         }
     }
 
@@ -86,42 +107,60 @@ class Projectile<T: ITargetLocation<*>>(
         }
         if (!lifecycle.tryStart()) return
 
-        frame.variables().set("@ticked", ticked)
+        val variables = frame.variables()
+        variables.remove("@hitType")
+        variables.remove("@hitLocation")
+        variables.remove("@hitEntity")
+        variables.remove("@hitBlock")
+        variables.remove("entityHitCount")
+        variables.set("hitCount", hitCount)
+        variables.set("@ticked", ticked)
+        frame.variables().set("@projectile", this)
         currentCycle = invokeAction(frame, vector).vector { it }
             .thenApplyMain { nextVector ->
-                if (!lifecycle.isActive || !source.isValid) return@thenApplyMain false
+                if (!lifecycle.isActive || !source.isValid) return@thenApplyMain null
                 lookAndMove(nextVector)
                 hitbox.update()
-                if (isSyncClient) syncClient()
-                true
-            }.thenCompose { moved ->
-                if (!moved || !lifecycle.isActive) {
-                    CompletableFuture.completedFuture(null)
-                } else {
-                    onPeriod?.let { invokeAction(frame, it) } ?: CompletableFuture.completedFuture(null)
+                val location = source.location
+                val motion = if (previous.world == location.world) {
+                    Vector3d(location.x - previous.x, location.y - previous.y, location.z - previous.z)
+                } else Vector3d()
+                val impact = traceProjectile(source.world, hitbox, motion, source.uniqueId, owner, hitBlock, hitEntity)
+                fun contactPoint(hit: ProjectileHit) = location.clone().subtract(
+                    motion.x * (1 - hit.fraction), motion.y * (1 - hit.fraction), motion.z * (1 - hit.fraction),
+                )
+                val obstacle = if (through) null else impact?.let { if (it.block != null) it else it.followingBlock }
+                stopOnImpact = obstacle != null
+                if (obstacle != null) {
+                    source.teleport(contactPoint(obstacle))
+                    source.velocity = org.bukkit.util.Vector()
                 }
-            }.handle { _, throwable ->
-                throwable?.printStackTrace()
-                Unit
-            }.thenApplyMain {
-                if (!lifecycle.isActive || !source.isValid) return@thenApplyMain null
-                checkHitBlock {}
-                findHitEntity()
-            }.thenComposeMain { entity ->
-                if (entity == null || !lifecycle.isActive) {
+                if (impact != null) recordHit(frame, impact, contactPoint(impact))
+                previous = source.location.clone()
+                if (isSyncClient || viewers.isNotEmpty()) syncClient()
+                impact
+            }.thenComposeMain { impact ->
+                if (!lifecycle.isActive || !source.isValid) return@thenComposeMain CompletableFuture.completedFuture(null)
+                val periodAction = onPeriod?.let { invokeAction(frame, it) } ?: CompletableFuture.completedFuture(null)
+                periodAction.thenComposeMain {
+                    if (impact != null && lifecycle.isActive && onHit != null) invokeAction(frame, onHit)
+                    else CompletableFuture.completedFuture(null)
+                }.thenComposeMain {
+                    val obstacle = impact?.followingBlock
+                    if (stopOnImpact && obstacle != null && lifecycle.isActive && source.isValid) {
+                        recordHit(frame, obstacle, previous.clone())
+                        if (onHit != null) return@thenComposeMain invokeAction(frame, onHit)
+                    }
                     CompletableFuture.completedFuture(null)
-                } else {
-                    recordHit(frame, entity)
-                    onHit?.let { invokeAction(frame, it) } ?: CompletableFuture.completedFuture(null)
                 }
             }.whenComplete { _, throwable ->
                 try {
                     runOnMainThread {
                         try {
-                            if (throwable != null) {
+                            if (throwable != null && lifecycle.isActive) {
                                 throwable.printStackTrace()
                                 remove()
-                            } else if (lifecycle.isActive && !source.isValid) {
+                            } else if (lifecycle.isActive && (!source.isValid || stopOnImpact)) {
                                 remove()
                             }
                         } finally {
@@ -158,9 +197,10 @@ class Projectile<T: ITargetLocation<*>>(
     fun lookAndMove(vector: IVector) {
         if (!lifecycle.isActive || !source.isValid) return
         val movement = vector.bukkit()
+        require(movement.lengthSquared().isFinite()) { "投射物位移无效" }
         val current = source.location
         val face = if (movement.lengthSquared() > 1e-12) movement.clone().normalize() else current.direction
-        if (through) {
+        if (through || source is AbstractNoneEntity) {
             source.teleport(current.clone().add(movement).setDirection(face))
         } else {
             source.teleport(current.clone().setDirection(face))
@@ -169,50 +209,36 @@ class Projectile<T: ITargetLocation<*>>(
     }
 
     fun checkHitBlock(onHit: (Block) -> Unit): Boolean {
-        if (hitBlock && !warnedUnsupportedBlockCollision) {
-            warnedUnsupportedBlockCollision = true
-            warning("暂不支持与方块碰撞")
-        }
-        return false
-    }
-
-    fun checkHitEntity(onHit: (IEntity) -> Unit): Boolean {
-        val entity = findHitEntity() ?: return false
-        onHit(entity)
+        if (!hitBlock || !lifecycle.isActive || !source.isValid) return false
+        val block = traceProjectile(source.world, hitbox, Vector3d(), source.uniqueId, owner, true, false)?.block ?: return false
+        onHit(block)
         return true
     }
 
-    private fun findHitEntity(): IEntity? {
-        if (!hitEntity || !lifecycle.isActive || !source.isValid) return null
-        val broadPhase = hitbox.fastCollider ?: return null
-        val center = broadPhase.center
-        val halfExtents = broadPhase.halfExtents
-        val queryCenter = source.location.clone().apply {
-            x = center.x
-            y = center.y
-            z = center.z
-        }
-        return source.world.getNearbyEntities(
-            queryCenter,
-            halfExtents.x.coerceAtLeast(0.0),
-            halfExtents.y.coerceAtLeast(0.0),
-            halfExtents.z.coerceAtLeast(0.0),
-        ).firstNotNullOfOrNull { entity ->
-            if (entity.uniqueId == source.uniqueId || !entity.isValid || entity.isDead) return@firstNotNullOfOrNull null
-            val entityLocation = entity.location
-            entityBoundsCenter.set(entityLocation.x, entityLocation.y + entity.height / 2.0, entityLocation.z)
-            entityBoundsExtents.set(entity.width / 2.0, entity.height / 2.0, entity.width / 2.0)
-            if (colliding(hitbox, entityBounds)) entity.abstract() else null
-        }
+    fun checkHitEntity(onHit: (IEntity) -> Unit): Boolean {
+        if (!hitEntity || !lifecycle.isActive || !source.isValid) return false
+        val entity = traceProjectile(source.world, hitbox, Vector3d(), source.uniqueId, owner, false, true)?.entity ?: return false
+        onHit(entity.abstract())
+        return true
     }
 
-    private fun recordHit(frame: QuestContext.Frame, entity: IEntity) {
-        hitCount++
-        val entityHitCount = hitCountMap.getOrElse(entity.uniqueId) { 0 } + 1
-        hitCountMap[entity.uniqueId] = entityHitCount
-        frame.variables().set("@hitEntity", entity)
-        frame.variables().set("hitCount", hitCount)
-        frame.variables().set("entityHitCount", entityHitCount)
+    private fun recordHit(frame: QuestContext.Frame, impact: ProjectileHit, point: Location) {
+        val variables = frame.variables()
+        variables.set("hitCount", ++hitCount)
+        variables.set("@hitLocation", point)
+        variables.set("@hitType", if (impact.block != null) "BLOCK" else "ENTITY")
+        if (impact.block != null) {
+            variables.remove("@hitEntity")
+            variables.remove("entityHitCount")
+            variables.set("@hitBlock", impact.block)
+        } else {
+            val entity = checkNotNull(impact.entity)
+            variables.remove("@hitBlock")
+            variables.set("@hitEntity", entity.abstract())
+            val count = hitCountMap.getOrDefault(entity.uniqueId, 0) + 1
+            hitCountMap[entity.uniqueId] = count
+            variables.set("entityHitCount", count)
+        }
     }
 
     fun hit(frame: QuestContext.Frame) {
@@ -223,7 +249,27 @@ class Projectile<T: ITargetLocation<*>>(
     }
 
     fun syncClient() {
-        warning("syncClient 尚未实现，暂不支持同步投射物到客户端引擎")
+        runOnMainThread {
+            if (!lifecycle.isActive || !source.isValid) return@runOnMainThread
+            val location = source.location
+            val nearby = hashSetOf<UUID>()
+            if (isSyncClient) {
+                for (viewer in source.world.players) {
+                    if (!viewer.isOnline || viewer.location.distanceSquared(location) > 64.0 * 64.0) continue
+                    val id = viewer.uniqueId
+                    nearby += id
+                    if (viewers.add(id) || !ColliderSyncManager.tracked(id, syncId)) {
+                        ColliderSyncManager.show(viewer, syncId, hitbox, ColliderRenderColor.WHITE)
+                    }
+                }
+            }
+            viewers.removeIf { id ->
+                if (id in nearby) false else {
+                    Bukkit.getPlayer(id)?.let { ColliderSyncManager.remove(it, syncId) }
+                    true
+                }
+            }
+        }
     }
 
     fun remove() {
@@ -235,6 +281,8 @@ class Projectile<T: ITargetLocation<*>>(
         activeActions.toList().forEach { it.cancel(true) }
         activeActions.clear()
         ensureSync {
+            viewers.forEach { id -> Bukkit.getPlayer(id)?.let { ColliderSyncManager.remove(it, syncId) } }
+            viewers.clear()
             if (source.isValid) source.remove()
         }
     }

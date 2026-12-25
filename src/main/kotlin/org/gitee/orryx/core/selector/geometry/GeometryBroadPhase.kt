@@ -170,11 +170,13 @@ internal object GeometryBroadPhase {
             return emptySequence()
         }
         val searchCenter = Location(world, center.x, center.y, center.z)
+        // Bukkit 查询按严格重叠处理，精确检测包含相切点。扩展粗筛以保留零厚度射线的边界命中。
+        val margin = 1e-6
         return world.getNearbyEntities(
             searchCenter,
-            max(0.0, halfExtents.x),
-            max(0.0, halfExtents.y),
-            max(0.0, halfExtents.z)
+            max(0.0, halfExtents.x) + margin,
+            max(0.0, halfExtents.y) + margin,
+            max(0.0, halfExtents.z) + margin
         ).asSequence().filterIsInstance<LivingEntity>()
     }
 

@@ -83,6 +83,8 @@ object ColliderSyncManager {
         registry.update(viewer, id, collider)
     }
 
+    internal fun tracked(viewer: UUID, id: String): Boolean = registry.contains(viewer, id)
+
     fun remove(viewer: Player, id: String) {
         if (!Bukkit.isPrimaryThread()) {
             submit { remove(viewer, id) }

@@ -35,9 +35,11 @@ object Ring: ISelectorGeometry {
         val amount = parameter.read<Int>(1, 8)
         val offsetY = parameter.read<Double>(2, 0.0)
 
+        if (!radius.isFinite() || !offsetY.isFinite()) return emptyList()
         val baseLoc = origin.location.clone()
         baseLoc.y += offsetY
 
+        if (amount !in 1..512) return emptyList()
         return (0 until amount).map { i ->
             val angle = 2 * Math.PI / amount * i
             val x = cos(angle) * radius
@@ -52,6 +54,7 @@ object Ring: ISelectorGeometry {
         val radius = parameter.read<Double>(0, 5.0)
         val offsetY = parameter.read<Double>(2, 0.0)
 
+        if (!radius.isFinite() || !offsetY.isFinite()) return emptyList()
         val baseLoc = origin.location.clone()
         baseLoc.y += offsetY
 

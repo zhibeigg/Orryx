@@ -84,22 +84,35 @@ Registry v4 提供类型图、assignability、raw/Kether 可填充提示、结�
 
 ## 选择器与碰撞
 
+详见[战斗选择器与碰撞箱](Combat-Selectors.md)，包含近战斩击、连锁选敌、组合碰撞箱、落点阵列和高速投射物示例。
+
 ### 几何体选择器
 
 | 选择器 | 说明 | 选择器 | 说明 |
 | --- | --- | --- | --- |
-| `Range` | 圆形范围 | `Sector` | 扇形范围 |
+| `Range` | 球形范围 | `Sector` | 扇形范围 |
 | `Annular` | 环形范围 | `Cone` | 锥形范围 |
-| `Cylinder` | 圆柱范围 | `Ring` | 圆环范围 |
+| `Cylinder` | 圆柱范围 | `Ring` | 圆周落点 |
 | `Line` | 线段范围 | `Floor` | 地面范围 |
 | `Frustum` | 视锥体 | `OBB` | 有向包围盒 |
 | `RayHit` | 射线击中 | `Scatter` | 散射范围 |
 | `Nearest` | 最近目标 | `LookAt` | 朝向目标 |
 | `Location` | 位置选择 | `VectorLocation` | 向量位置 |
+| `Hitbox` | 已创建的碰撞箱 | `WallRing` | 环形墙 |
+| `Box` | 定向盒 | `Beam` | 胶囊射束 |
+| `Cross` | 十字 | `Arc` | 弧形斩击 |
+| `Fan` | 扇形攻击区 | `Pillar` | 竖直圆柱 |
+| `ConeHit` | 前向圆锥 | `FrustumHit` | 前向圆台 |
+| `Stair` | 阶梯 | `Helix` | 螺旋轨道 |
+| `Grid` | 矩形阵列 | `Path` | 等距落点 |
+| `FanPoints` | 扇形落点 | `Spiral` | 螺旋落点 |
+| `SpherePoints` | 球面落点 | | |
 
 流式过滤器支持 `Self`、`Origin`、`Direct`、`Offset`、`Type`、`Teammate`、`Team`、`PVP`、`Amount`、`Server`、`World`、`Current`、`Joiner`、`Alive`、`Distance`、`Health`、`Random`、`Sight`、`Sort`、`Unique`，也可定义可复用的选择器预设。
 
 `Team` 与 `Teammate` 过滤器依赖 DungeonPlus，只有启用该插件时才会注册。
+
+战斗过滤器支持生物类别、动作状态、计分板队伍、标签、药水和权限等条件。用 `@inside` 在已有目标中检查碰撞，用 `@chain` 按最近距离逐跳选取。
 
 ### 碰撞体
 

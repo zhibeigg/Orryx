@@ -1,6 +1,7 @@
 package org.gitee.orryx.core.kether.actions.math.hitbox.collider.local
 
 import org.gitee.orryx.api.collider.IAABB
+import org.gitee.orryx.core.collider.requireAcyclic
 import org.gitee.orryx.api.collider.local.ICoordinateConverter
 import org.gitee.orryx.api.collider.local.ILocalCollider
 import org.gitee.orryx.api.collider.local.ILocalComposite
@@ -14,7 +15,7 @@ import org.joml.Vector3d
 open class LocalComposite<T : ITargetLocation<*>, C : ILocalCollider<T>>(
     localPosition: Vector3d,
     localRotation: Quaterniond,
-    private val parent: ICoordinateConverter
+    internal val parent: ICoordinateConverter
 ) : ILocalComposite<T, C> {
 
     private val colliderMap = hashMapOf<String, Tuple2<Int, C>>()
@@ -98,6 +99,7 @@ open class LocalComposite<T : ITargetLocation<*>, C : ILocalCollider<T>>(
      * @see LocalComposite.setCollider
      */
     override fun setCollider(index: Int, collider: C) {
+        requireAcyclic(this, collider)
         colliders[index] = collider
         colliderMap.replace(colliderNames[index], index paired collider)
     }
@@ -108,6 +110,7 @@ open class LocalComposite<T : ITargetLocation<*>, C : ILocalCollider<T>>(
             addCollider(name, collider)
             return
         }
+        requireAcyclic(this, collider)
         colliderMap[name] = index paired collider
         colliders[index] = collider
         colliderNames[index] = name
@@ -117,6 +120,8 @@ open class LocalComposite<T : ITargetLocation<*>, C : ILocalCollider<T>>(
      *
      * 同时修改碰撞箱与名称 */
     fun setCollider(index: Int, name: String, collider: C) {
+        require(!contains(name) || colliderNames[index] == name) { "子碰撞箱名称已存在 $name" }
+        requireAcyclic(this, collider)
         colliders[index] = collider
         colliderMap.remove(colliderNames[index])
         colliderMap.put(name, index paired collider)
@@ -130,10 +135,7 @@ open class LocalComposite<T : ITargetLocation<*>, C : ILocalCollider<T>>(
      * @see LocalComposite.addCollider
      */
     override fun addCollider(collider: C) {
-        val name = nextDefaultName()
-        colliders.add(collider)
-        colliderNames.add(name)
-        colliderMap[name] = colliders.lastIndex paired collider
+        addCollider(nextDefaultName(), collider)
     }
 
     /** 添加碰撞箱 */
@@ -143,6 +145,7 @@ open class LocalComposite<T : ITargetLocation<*>, C : ILocalCollider<T>>(
             return
         }
 
+        requireAcyclic(this, collider)
         colliders.add(collider)
         colliderNames.add(name)
         colliderMap[name] = colliders.lastIndex paired collider
@@ -159,6 +162,7 @@ open class LocalComposite<T : ITargetLocation<*>, C : ILocalCollider<T>>(
             return
         }
         val insertionIndex = index.coerceIn(0, colliders.size)
+        requireAcyclic(this, collider)
         colliders.add(insertionIndex, collider)
         colliderNames.add(insertionIndex, name)
         reindexFrom(insertionIndex)
@@ -196,6 +200,10 @@ open class LocalComposite<T : ITargetLocation<*>, C : ILocalCollider<T>>(
         return colliderMap.containsKey(name)
     }
 
+    private fun hasEnabledLeaf(): Boolean = colliders.any {
+        !it.disable() && (it !is LocalComposite<*, *> || it.hasEnabledLeaf())
+    }
+
     override val fastCollider: IAABB<T>?
         get() {
             update()
@@ -208,15 +216,19 @@ open class LocalComposite<T : ITargetLocation<*>, C : ILocalCollider<T>>(
             var hasCollider = false
             for (collider in colliders) {
                 if (collider.disable()) continue
-                val bounds = collider.fastCollider ?: return null
-                val min = bounds.min
-                val max = bounds.max
-                minX = kotlin.math.min(minX, min.x)
-                minY = kotlin.math.min(minY, min.y)
-                minZ = kotlin.math.min(minZ, min.z)
-                maxX = kotlin.math.max(maxX, max.x)
-                maxY = kotlin.math.max(maxY, max.y)
-                maxZ = kotlin.math.max(maxZ, max.z)
+                val bounds = collider.fastCollider
+                if (bounds == null) {
+                    if (collider is LocalComposite<*, *> && !collider.hasEnabledLeaf()) continue
+                    return null
+                }
+                val center = bounds.center
+                val half = bounds.halfExtents
+                minX = kotlin.math.min(minX, center.x - half.x)
+                minY = kotlin.math.min(minY, center.y - half.y)
+                minZ = kotlin.math.min(minZ, center.z - half.z)
+                maxX = kotlin.math.max(maxX, center.x + half.x)
+                maxY = kotlin.math.max(maxY, center.y + half.y)
+                maxZ = kotlin.math.max(maxZ, center.z + half.z)
                 hasCollider = true
             }
             if (!hasCollider) return null
@@ -253,7 +265,7 @@ open class LocalComposite<T : ITargetLocation<*>, C : ILocalCollider<T>>(
             val rotation = parent.rotation
             rotation.transform(localPosition, globalPosition).add(position)
             rotation.mul(localRotation, globalRotation)
-            child.update()
+            child.publish(globalPosition, globalRotation)
         }
     }
 }

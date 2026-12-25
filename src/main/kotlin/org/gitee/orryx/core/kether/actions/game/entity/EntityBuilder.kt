@@ -36,7 +36,7 @@ class EntityBuilder {
 
     init {
         removed.whenComplete { _, _ ->
-            task.cancel()
+            if (::task.isInitialized) task.cancel()
         }
     }
 

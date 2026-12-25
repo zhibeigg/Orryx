@@ -149,7 +149,10 @@ internal inline fun <T> ScriptFrame.container(container: ParsedAction<*>, crossi
 }
 
 internal inline fun <T> ScriptFrame.containerOrSelf(container: ParsedAction<*>?, crossinline func: (ScriptFrame.(container: IContainer) -> T)): CompletableFuture<T> {
-    return container(container, self(), func)
+    if (container == null) return CompletableFuture.completedFuture(func(self()))
+    return run(container).thenCompose { value ->
+        value.readContainer(script())?.thenApply { func(it) } ?: CompletableFuture.completedFuture(func(self()))
+    }
 }
 
 internal fun vector(): Parser<AbstractVector> {

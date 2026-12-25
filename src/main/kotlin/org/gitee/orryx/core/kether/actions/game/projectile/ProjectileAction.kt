@@ -1,7 +1,11 @@
 package org.gitee.orryx.core.kether.actions.game.projectile
 
 import org.gitee.orryx.core.kether.ScriptManager.addOrryxCloseable
+import org.gitee.orryx.api.collider.local.ILocalCollider
 import org.gitee.orryx.core.targets.ITargetLocation
+import taboolib.common5.cbool
+import taboolib.common5.clong
+import java.util.concurrent.CompletableFuture
 import org.gitee.orryx.module.wiki.Action
 import org.gitee.orryx.module.wiki.Type
 import org.gitee.orryx.utils.*
@@ -9,58 +13,11 @@ import taboolib.module.kether.*
 
 object ProjectileAction {
 
-    /**
-     * 抛射物 用法
-     *
-     * 抛射物在每 period 后计算一次 vector 来决定下次的位置
-     * ```
-     * // 无实体自定义碰撞箱抛射物，客户端同步渲染碰撞箱
-     * set a to entity none timeout 20
-     * set b to hitbox obb 1 1 1 they &a
-     *
-     * projectile none vector 1 0 0 &b onHit {
-     *   tell &hitLocation
-     *   tell &hitEntity
-     * } onPeriod {
-     *   tell &projectile
-     * } period 5 timeout 100 they &a
-     *
-     * sleep 100
-     *
-     * // bukkit 实体抛射物
-     * set a to entity spawn 金色飞剑 ARMOR_STAND health 10 timeout 20
-     * set b to hitbox obb 1 1 1 they &a
-     * projectile entity vector 1 0 0 &b onHit {
-     *   tell &@hitBlock
-     *   tell &@hitEntity
-     * } onPeriod {
-     *   tell &@ticked
-     * } period 1 timeout 20 they &a
-     *
-     * sleep 20
-     *
-     * // ady 实体抛射物
-     * set a to entity ady 金色飞剑 ARMOR_STAND timeout 20
-     * set v to vector 1 0 0
-     *
-     * projectile ady &v onHit {
-     *   tell &hitLocation
-     *   tell &hitEntity
-     * } onPeriod {
-     *   set v to vector &tick 0 0
-     *   tell &projectile
-     * } period 5 timeout 100 they  &a
-     *
-     * sleep 40
-     *
-     * entity remove they &a
-     * ```
-     * */
     @KetherParser(["projectile"], namespace = ORRYX_NAMESPACE, shared = true)
     private fun actionLookAt() = scriptParser(
-        Action.new("Projectile抛射物", "生成一个无实体抛射物", "projectile", true)
-            .description("生成一个无实体抛射物")
-            .addEntry("抛射物类型", Type.SYMBOL, head = "none")
+        Action.new("Projectile抛射物", "生成投射物", "projectile", true)
+            .description("生成投射物，命中时提供 @hitType、@hitLocation、@hitBlock 或 @hitEntity")
+            .addEntry("抛射物类型", Type.SYMBOL, head = "none/entity/ady/bukkit")
             .addEntry("下一Tick前进的方向", Type.VECTOR, false)
             .addEntry("碰撞箱", Type.HITBOX, false)
             .addEntry("碰撞时执行", Type.ANY, true, head = "onHit")
@@ -70,6 +27,7 @@ object ProjectileAction {
             .addEntry("是否与实体碰撞", Type.BOOLEAN, true, "true", head = "hitEntity/he")
             .addEntry("是否与方块碰撞", Type.BOOLEAN, true, "false", head = "hitBlock/hb")
             .addEntry("是否可以穿透方块", Type.BOOLEAN, true, "false", head = "through/th")
+            .addEntry("向附近玩家同步碰撞箱", Type.BOOLEAN, true, "false", head = "syncClient/sync")
             .addContainerEntry("生成位置", optional = true, default = "@self")
             .result("抛射物", Type.TARGET)
     ) {
@@ -83,42 +41,40 @@ object ProjectileAction {
         val hitEntity = it.nextHeadAction("hitEntity", "he", def = true)
         val hitBlock = it.nextHeadAction("hitBlock", "hb", def = false)
         val through = it.nextHeadAction("through", "th", def = false)
+        val sync = it.nextHeadAction("syncClient", "sync", def = false)
         val they = it.nextTheyContainerOrNull()
 
         actionFuture { future ->
-            run(hitbox).collider { hitbox ->
-                run(period).long { period ->
-                    run(timeout).long { timeout ->
-                        run(hitEntity).bool { hitEntity ->
-                            run(hitBlock).bool { hitBlock ->
-                                run(through).bool { through ->
-                                    container(they, self()) { container ->
-                                        val location = container.firstInstance<ITargetLocation<*>>()
-                                        val projectile = Projectile(
-                                            type = type,
-                                            period = period,
-                                            timeout = timeout,
-                                            parent = location,
-                                            hitbox = hitbox,
-                                            vector = vector,
-                                            onHit = onHit,
-                                            onPeriod = onPeriod,
-                                            hitBlock = hitBlock,
-                                            hitEntity = hitEntity,
-                                            through = through
-                                        )
-                                        addOrryxCloseable(projectile.removed) {
-                                            ensureSync { projectile.remove() }
-                                        }
-                                        projectile.start(this)
-                                        future.complete(projectile)
-                                    }
-                                }
-                            }
-                        }
-                    }
+            val options = listOf(period, timeout, hitEntity, hitBlock, through, sync)
+            val values = arrayOfNulls<Any>(options.size)
+            run(hitbox).thenCompose { raw ->
+                val shape = raw as? ILocalCollider<*> ?: error("projectile 需要局部碰撞箱")
+                var chain = CompletableFuture.completedFuture(Unit)
+                options.forEachIndexed { index, action ->
+                    chain = chain.thenCompose { run(action).thenApply { values[index] = it } }
                 }
-            }
+                chain.thenComposeMain {
+                    containerOrSelf(they) { it.firstInstance<ITargetLocation<*>>() }
+                }.thenApplyMain { target ->
+                    val projectile = Projectile(
+                        type = type,
+                        period = values[0].clong,
+                        timeout = values[1].clong,
+                        parent = target,
+                        hitbox = shape,
+                        vector = vector,
+                        onHit = onHit,
+                        onPeriod = onPeriod,
+                        hitEntity = values[2].cbool,
+                        hitBlock = values[3].cbool,
+                        through = values[4].cbool,
+                    )
+                    projectile.isSyncClient = values[5].cbool
+                    addOrryxCloseable(projectile.removed) { runOnMainThread { projectile.remove() } }
+                    projectile.start(this)
+                    projectile
+                }
+            }.completeInto(future)
         }
     }
 }

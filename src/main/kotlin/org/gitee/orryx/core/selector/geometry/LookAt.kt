@@ -13,6 +13,8 @@ import taboolib.common.platform.function.adaptLocation
 import taboolib.common.util.Location
 import taboolib.module.effect.createLine
 import taboolib.module.kether.ScriptContext
+import kotlin.math.cos
+import kotlin.math.sqrt
 
 object LookAt: ISelectorGeometry {
 
@@ -31,26 +33,27 @@ object LookAt: ISelectorGeometry {
         val maxDistance = parameter.read<Double>(0, 32.0)
         val tolerance = parameter.read<Double>(1, 5.0)
 
+        if (maxDistance !in 0.0..512.0 || !tolerance.isFinite() || tolerance < 0) return emptyList()
         val eyeLoc = origin.eyeLocation
-        val direction = eyeLoc.direction.clone().normalize()
-        val toleranceRad = Math.toRadians(tolerance)
-
-        val entities = origin.world.getNearbyEntities(eyeLoc, maxDistance, maxDistance, maxDistance)
-
-        // 找夹角最小的实体
+        val direction = eyeLoc.direction
+        val source = origin.getSource()
+        val limit = cos(Math.toRadians(tolerance.coerceAtMost(180.0)))
         var bestTarget: org.bukkit.entity.Entity? = null
-        var bestAngle = toleranceRad
-
-        for (entity in entities) {
-            if (entity.location == eyeLoc) continue
-            val toEntity = entity.location.clone().add(0.0, entity.height / 2, 0.0)
-                .toVector().subtract(eyeLoc.toVector())
-            val dist = toEntity.length()
-            if (dist > maxDistance || dist < 0.1) continue
-
-            val angle = toEntity.normalize().angle(direction).toDouble()
-            if (angle < bestAngle) {
-                bestAngle = angle
+        var bestCosine = -2.0
+        var bestDistance = Double.POSITIVE_INFINITY
+        for (entity in origin.world.getNearbyEntities(eyeLoc, maxDistance, maxDistance, maxDistance)) {
+            if (entity == source || !entity.isValid || entity.isDead) continue
+            val p = entity.location
+            val x = p.x - eyeLoc.x
+            val y = p.y + entity.height / 2 - eyeLoc.y
+            val z = p.z - eyeLoc.z
+            val distance = x * x + y * y + z * z
+            if (distance < 0.01 || distance > maxDistance * maxDistance) continue
+            val cosine = (direction.x * x + direction.y * y + direction.z * z) / sqrt(distance)
+            if (cosine + 1e-12 < limit) continue
+            if (cosine > bestCosine || (cosine == bestCosine && distance < bestDistance)) {
+                bestCosine = cosine
+                bestDistance = distance
                 bestTarget = entity
             }
         }
@@ -64,6 +67,7 @@ object LookAt: ISelectorGeometry {
         val maxDistance = parameter.read<Double>(0, 32.0)
 
         val eyeLoc = origin.eyeLocation
+        if (maxDistance !in 0.0..512.0 || maxDistance == 0.0) return emptyList()
         val endPoint = eyeLoc.clone().add(eyeLoc.direction.clone().normalize().multiply(maxDistance))
 
         return createLine(adaptLocation(eyeLoc), adaptLocation(endPoint)).calculateLocations()

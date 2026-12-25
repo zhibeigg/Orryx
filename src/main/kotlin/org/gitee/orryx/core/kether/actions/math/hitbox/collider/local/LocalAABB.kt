@@ -10,7 +10,7 @@ import org.joml.Vector3d
 open class LocalAABB<T : ITargetLocation<*>>(
     localCenter: Vector3d,
     override var halfExtents: Vector3d,
-    private val parent: ICoordinateConverter
+    internal val parent: ICoordinateConverter
 ) : ILocalAABB<T> {
     
     private val globalCenter: Vector3d = Vector3d()
@@ -45,6 +45,7 @@ open class LocalAABB<T : ITargetLocation<*>>(
             return globalCenter
         }
         set(center) {
+            parent.update()
             dirty = true
             version[0] = parent.positionVersion()
             version[1] = parent.rotationVersion()

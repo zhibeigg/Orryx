@@ -34,12 +34,8 @@ object Scatter: ISelectorGeometry {
         val radius = parameter.read<Double>(1, 10.0)
         val forward = parameter.read<Double>(2, 0.0)
 
-        val baseLoc = origin.location.clone()
-        if (forward != 0.0) {
-            val dir = origin.eyeLocation.direction.clone().normalize()
-            dir.setY(0).normalize()
-            baseLoc.add(dir.multiply(forward))
-        }
+        if (amount !in 1..512 || !radius.isFinite() || !forward.isFinite()) return emptyList()
+        val baseLoc = FormationFrame(origin.location).point(forward, 0.0)
 
         return (1..amount).map {
             // 在圆形范围内随机采样

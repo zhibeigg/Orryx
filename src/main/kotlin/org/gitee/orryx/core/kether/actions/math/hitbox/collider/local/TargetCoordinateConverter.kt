@@ -9,15 +9,17 @@ import org.joml.Vector3d
 /**
  * Target 坐标转换器
  * */
-class TargetCoordinateConverter(private val target: ITargetLocation<*>) : ICoordinateConverter {
+class TargetCoordinateConverter(internal val target: ITargetLocation<*>) : ICoordinateConverter {
 
     private val version = ShortArray(2)
 
-    override val position: Vector3d = Vector3d(target.location.x, target.location.y, target.location.z)
+    override val position = Vector3d()
+    private var yRot = 0.0
+    override val rotation = Quaterniond()
 
-    private var yRot: Double = target.location.yaw.toDouble()
-
-    override val rotation: Quaterniond = Quaterniond().setAngleAxis(Math.toRadians(yRot), 0.0, 1.0, 0.0)
+    init {
+        update()
+    }
 
     override fun positionVersion(): Short {
         return version[0]
@@ -35,9 +37,9 @@ class TargetCoordinateConverter(private val target: ITargetLocation<*>) : ICoord
             version[0]++
         }
 
-        if (yRot != target.location.yaw.toDouble()) {
-            yRot = target.location.yaw.toDouble()
-            rotation.setAngleAxis(Math.toRadians(yRot), 0.0, 1.0, 0.0)
+        if (yRot != pos.yaw.toDouble()) {
+            yRot = pos.yaw.toDouble()
+            rotation.setAngleAxis(Math.toRadians(-yRot), 0.0, 1.0, 0.0)
             version[1]++
         }
     }

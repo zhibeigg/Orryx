@@ -6,7 +6,6 @@ import org.gitee.orryx.core.targets.ITarget
 import org.gitee.orryx.module.wiki.Selector
 import org.gitee.orryx.module.wiki.SelectorType
 import org.gitee.orryx.module.wiki.Type
-import org.gitee.orryx.utils.getEntityAABB
 import org.gitee.orryx.utils.getParameter
 import org.gitee.orryx.utils.read
 import org.gitee.orryx.utils.segmentIntersectsAabb
@@ -33,7 +32,7 @@ object RayHit: ISelectorGeometry {
         val vectorKey = parameter.read<String>(0, "a")
         val distance = parameter.read<Double>(1, 0.0)
         val sourceDirection = context.vector(vectorKey)?.joml ?: return emptyList()
-        if (distance <= 0.0 || sourceDirection.lengthSquared() <= 1e-12) {
+        if (distance !in 0.0..512.0 || distance == 0.0 || sourceDirection.lengthSquared() !in 1e-12..Double.MAX_VALUE) {
             return emptyList()
         }
 
@@ -44,15 +43,17 @@ object RayHit: ISelectorGeometry {
         val segmentStart = Vector3d(start.x, start.y, start.z)
         val segmentEnd = Vector3d(end.x, end.y, end.z)
 
+        val min = Vector3d()
+        val max = Vector3d()
+        val source = origin.getSource()
         return GeometryBroadPhase.nearbyLivingEntities(origin.world, bounds)
             .filter { entity ->
-                val aabb = getEntityAABB(entity)
-                segmentIntersectsAabb(
-                    segmentStart,
-                    segmentEnd,
-                    Vector3d(aabb.minX, aabb.minY, aabb.minZ),
-                    Vector3d(aabb.maxX, aabb.maxY, aabb.maxZ)
-                )
+                if (entity == source || entity.isDead || !entity.isValid) return@filter false
+                val p = entity.location
+                val w = entity.width / 2
+                min.set(p.x - w, p.y, p.z - w)
+                max.set(p.x + w, p.y + entity.height, p.z + w)
+                segmentIntersectsAabb(segmentStart, segmentEnd, min, max)
             }
             .map { it.toTarget() }
             .toList()
@@ -63,18 +64,13 @@ object RayHit: ISelectorGeometry {
         val vectorKey = parameter.read<String>(0, "a")
         val distance = parameter.read<Double>(1, 0.0)
         val vector = context.vector(vectorKey)?.joml ?: return emptyList()
-        if (distance <= 0.0 || vector.lengthSquared() <= 1e-12) {
+        if (distance !in 0.0..512.0 || distance == 0.0 || vector.lengthSquared() !in 1e-12..Double.MAX_VALUE) {
             return emptyList()
         }
 
-        val normal = vector.normalize(0.1, Vector3d()).taboo()
-        var length = distance
+        val count = kotlin.math.ceil(distance * 10).toInt().coerceIn(1, 512)
+        val step = vector.normalize(distance / count, Vector3d()).taboo()
         val start = adaptLocation(origin.eyeLocation)
-        val list = mutableListOf<taboolib.common.util.Location>()
-        while (length > 0) {
-            list += start.add(normal).clone()
-            length -= 0.1
-        }
-        return list
+        return List(count) { start.add(step).clone() }
     }
 }

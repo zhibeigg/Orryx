@@ -6,9 +6,13 @@ import org.bukkit.entity.EntityType
 import org.bukkit.util.Vector
 import org.gitee.orryx.api.adapters.IEntity
 import org.gitee.orryx.core.targets.ITargetLocation
+import org.gitee.orryx.core.targets.ITargetEntity
 import java.util.*
 
-open class AbstractNoneEntity(private var privateLocation: Location) : IEntity, ITargetLocation<AbstractNoneEntity> {
+open class AbstractNoneEntity(private var privateLocation: Location) : IEntity, ITargetLocation<AbstractNoneEntity>, ITargetEntity<AbstractNoneEntity> {
+
+    override val entity: IEntity
+        get() = this
 
     override var customName: String? = null
 
@@ -31,7 +35,7 @@ open class AbstractNoneEntity(private var privateLocation: Location) : IEntity, 
         get() = 0.0
 
     override val isDead: Boolean
-        get() = false
+        get() = !isValid
 
     override val isFired: Boolean
         get() = false
@@ -63,8 +67,10 @@ open class AbstractNoneEntity(private var privateLocation: Location) : IEntity, 
     override val isOnGround: Boolean
         get() = false
 
+    private var active = true
+
     override val isValid: Boolean
-        get() = true
+        get() = active
 
     override val moveSpeed: Double
         get() = 0.0
@@ -90,7 +96,7 @@ open class AbstractNoneEntity(private var privateLocation: Location) : IEntity, 
     }
 
     override fun remove() {
-
+        active = false
     }
 
     override fun teleport(location: Location) {
